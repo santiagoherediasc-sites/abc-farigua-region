@@ -531,7 +531,6 @@
     });
   }));
   filtrar([...document.querySelectorAll("[data-filtro]")], [...document.querySelectorAll(".historia")], "filtro", "tipo");
-  filtrar([...document.querySelectorAll(".aba[data-estado]")], [...document.querySelectorAll(".escritorio")], "estado", "estado");
 
   /*  ── Carrusel de videos de agentes ──────────────────────────────────── */
   const vPalco = document.querySelector(".videos-palco");
@@ -592,6 +591,239 @@
   /*  ── Cinta de citas sin corte ───────────────────────────────────────────  */
   const trilho = document.querySelector(".faixa-trilho");
   if (trilho) [...trilho.children].forEach((p) => { const c = p.cloneNode(true); c.setAttribute("aria-hidden", "true"); trilho.append(c); });
+
+  /*  ── Mapa de oficinas y buscador por código postal ─────────────────────
+      Para agregar o quitar una oficina basta con editar su <article> en index.html (data-lat / data-lng). */
+  const mapa = document.querySelector(".mapa");
+  if (mapa) {
+    const svg = mapa.querySelector(".mapa-svg"), g = svg.querySelector("g"), pinos = mapa.querySelector(".mapa-pinos");
+    const volta = mapa.querySelector(".mapa-volta"), lista = document.querySelector(".escritorios");
+    const form = document.querySelector(".cep"), campo = form.querySelector("input"), msg = form.querySelector(".cep-msg"), gps = form.querySelector(".cep-gps");
+    const abas = [...document.querySelectorAll(".aba[data-estado]")];
+    const carrossel = matchMedia("(max-width: 980px)");
+    const NS = "http://www.w3.org/2000/svg";
+    const NOMES = { FL: "Florida", TX: "Texas", UT: "Utah", OK: "Oklahoma" };
+    const ROTULO = { FL: [27.2, -85.9], TX: [30, -99.7], UT: [35.6, -111.6], OK: [37.3, -97.6] }; // dónde va el nombre de cada estado
+    let rota, estado = "all", aberta = null, voce = null, mapaPronto = false;
+
+    // Proyección Albers (la misma de los contornos)
+    const rad = Math.PI / 180, s0 = Math.sin(29.5 * rad), n = (s0 + Math.sin(45.5 * rad)) / 2, c = 1 + s0 * (2 * n - s0), r0 = Math.sqrt(c) / n;
+    const cru = (lng, lat) => { const r = Math.sqrt(c - 2 * n * Math.sin(lat * rad)) / n; return [r * Math.sin(n * lng * rad), r0 - r * Math.cos(n * lng * rad)]; };
+    const centro = cru(-0.6, 38.7);
+    const projetar = (lat, lng) => { const [x, y] = cru(lng + 96, lat); return [487.5 + 1300 * (x - centro[0]), 305 - 1300 * (y - centro[1])]; };
+    const milhas = (a, b) => {
+      const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lng - a.lng) * rad / 2) ** 2;
+      return 7917.5 * Math.asin(Math.sqrt(h));
+    };
+
+    const criar = (classe, tag = "button") => { const e = document.createElement(tag); e.className = classe; if (tag === "button") e.type = "button"; pinos.append(e); return e; };
+    const oficinas = [...lista.children].map((el) => {
+      const o = { el, nome: el.dataset.nome, estado: el.dataset.estado, lat: +el.dataset.lat, lng: +el.dataset.lng, botao: el.querySelector(".escritorio-nome") };
+      o.p = projetar(o.lat, o.lng);
+      o.pino = criar("pino" + (el.dataset.lado === "alto" ? " pino--alto" : ""));
+      o.pino.innerHTML = "<i></i><span></span>";
+      o.pino.lastChild.textContent = o.nome.split(",")[0];
+      o.pino.setAttribute("aria-label", o.nome);
+      o.pino.addEventListener("click", () => abrir(o));
+      o.botao.addEventListener("click", () => (aberta === o && !carrossel.matches ? fechar() : abrir(o)));
+      const realcar = (v) => { o.pino.classList.toggle("realce", v); el.classList.toggle("realce", v); };
+      for (const e of [el, o.pino]) { e.addEventListener("pointerenter", () => realcar(true)); e.addEventListener("pointerleave", () => realcar(false)); }
+      return o;
+    });
+    const estados = Object.keys(NOMES).map((e) => {
+      const qtd = oficinas.filter((o) => o.estado === e).length;
+      const chip = criar("mapa-estado");
+      chip.innerHTML = `<b>${NOMES[e]}</b><span>${qtd} ${qtd === 1 ? "office" : "offices"}</span>`;
+      chip.hidden = !qtd;
+      chip.addEventListener("click", () => filtrarEstado(e));
+      return { e, chip, p: projetar(...ROTULO[e]) };
+    });
+    const eu = criar("pino-voce", "span"); eu.innerHTML = "<i></i><span>You</span>"; eu.hidden = true;
+
+    /*  Cámara: x, y = centro; k = acercamiento */
+    let W = 1, H = 1, kBase = 1, cam = { x: 487.5, y: 305, k: 1 }, anim;
+    const pintar = () => {
+      g.setAttribute("transform", `translate(${(W / 2 - cam.x * cam.k).toFixed(2)} ${(H / 2 - cam.y * cam.k).toFixed(2)}) scale(${cam.k.toFixed(4)})`);
+      const por = (el, p) => { el.style.transform = `translate3d(${((p[0] - cam.x) * cam.k + W / 2).toFixed(1)}px, ${((p[1] - cam.y) * cam.k + H / 2).toFixed(1)}px, 0)`; };
+      oficinas.forEach((o) => {
+        por(o.pino, o.p);
+        const x = (o.p[0] - cam.x) * cam.k + W / 2; // el nombre cambia de lado si se saldría del mapa
+        o.pino.classList.toggle("pino--esq", x > W - o.larg || (o.el.dataset.lado === "esq" && x > o.larg));
+      });
+      estados.forEach((e) => por(e.chip, e.p)); if (voce && voce.p) por(eu, voce.p);
+      const z = cam.k / kBase;
+      mapa.classList.toggle("longe", z < 1.5);
+      const perto = Math.min(1, Math.max(0, (z - 1.2) / 2.2));
+      g.style.setProperty("--perto", perto.toFixed(3));
+      if (rota) rota.setAttribute("stroke-width", (2.2 / cam.k).toFixed(4));
+    };
+    const enquadrar = (pontos, minimo, folga) => {
+      const xs = pontos.map((p) => p[0]), ys = pontos.map((p) => p[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const k = Math.min((W - 2 * Math.min(folga, W * .3)) / Math.max(x1 - x0, .01), (H - 2 * Math.min(folga, H * .24)) / Math.max(y1 - y0, .01), W / minimo);
+      return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.max(k, kBase) };
+    };
+    const geral = () => ({ x: 487.5, y: 300, k: kBase });
+    const destino = () => {
+      if (voce && voce.p && aberta) return enquadrar([voce.p, aberta.p], 34, 120);
+      if (aberta) return enquadrar([aberta.p], 46, 0);
+      if (estado !== "all") return enquadrar(oficinas.filter((o) => o.estado === estado).map((o) => o.p), 70, 130);
+      return geral();
+    };
+    // Vuelo suave: se aleja, viaja y se acerca (van Wijk y Nuij)
+    const voar = () => {
+      cancelAnimationFrame(anim);
+      const A = { ...cam }, B = destino(); volta.hidden = B.k < kBase * 1.3;
+      if (reduzir || !mapaPronto) { cam = B; return pintar(); }
+      const w0 = W / A.k, w1 = W / B.k, dx = B.x - A.x, dy = B.y - A.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2), R = 1.3, R2 = R * R;
+      let S, em;
+      if (d < 1e-3) { S = Math.log(w1 / w0) / R; em = (s) => [0, w0 * Math.exp(R * s)]; }
+      else {
+        const b0 = (w1 * w1 - w0 * w0 + R2 * R2 * d2) / (2 * w0 * R2 * d), b1 = (w1 * w1 - w0 * w0 - R2 * R2 * d2) / (2 * w1 * R2 * d);
+        const q0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), q1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
+        S = (q1 - q0) / R;
+        em = (s) => [(w0 / (R2 * d)) * (Math.cosh(q0) * Math.tanh(R * s + q0) - Math.sinh(q0)), (w0 * Math.cosh(q0)) / Math.cosh(R * s + q0)];
+      }
+      const dur = Math.min(1700, Math.max(500, Math.abs(S) * 620)); let t0;
+      const passo = (t) => {
+        t0 ??= t;
+        const u = Math.min(1, (t - t0) / dur), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        if (u === 1) cam = B; else { const [f, w] = em(e * S); cam = { x: A.x + dx * f, y: A.y + dy * f, k: W / w }; }
+        pintar();
+        if (u < 1) anim = requestAnimationFrame(passo);
+      };
+      anim = requestAnimationFrame(passo);
+    };
+    const medir = () => {
+      const w = mapa.clientWidth, h = mapa.clientHeight;
+      if (!w || (w === W && h === H)) return;
+      oficinas.forEach((o) => (o.larg = o.pino.lastChild.offsetWidth + 22)); // lo que ocupa cada nombre
+      W = w; H = h; kBase = Math.min(W / 975, H / 600); cancelAnimationFrame(anim); cam = destino(); pintar();
+    };
+    new ResizeObserver(medir).observe(mapa);
+
+    let rolando = 0; // el carrusel lo mueve el código, no el dedo
+    const marcar = (o) => {
+      aberta = o;
+      oficinas.forEach((x) => {
+        x.el.classList.toggle("aberta", x === o); x.pino.classList.toggle("ativo", x === o); x.botao.setAttribute("aria-expanded", x === o);
+      });
+      if (o && carrossel.matches) { rolando = Date.now(); lista.scrollTo({ left: o.el.offsetLeft - lista.offsetLeft - 2, behavior: reduzir ? "auto" : "smooth" }); }
+    };
+    const tracar = () => {
+      if (!rota) return;
+      rota.classList.remove("on");
+      if (!voce || !voce.p || !aberta) return;
+      const [a, b] = [voce.p, aberta.p], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      rota.setAttribute("d", `M${a} Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 - d * .22} ${b}`);
+      void rota.getBoundingClientRect(); rota.classList.add("on");
+    };
+    const abrir = (o) => { if (estado !== "all" && estado !== o.estado) aplicarFiltro("all"); marcar(o); tracar(); voar(); };
+    const fechar = () => { marcar(null); tracar(); voar(); };
+    const aplicarFiltro = (e) => {
+      estado = e;
+      abas.forEach((b) => { const on = b.dataset.estado === e; b.classList.toggle("ativa", on); b.setAttribute("aria-selected", on); });
+      let j = 0;
+      oficinas.forEach((o) => {
+        const mostra = e === "all" || o.estado === e;
+        o.el.classList.toggle("oculto", !mostra); o.el.classList.remove("filtrado");
+        if (mostra) { void o.el.offsetWidth; o.el.style.setProperty("--j", j++); o.el.classList.add("filtrado"); }
+      });
+      mapa.dataset.estado = e;
+    };
+    const filtrarEstado = (e) => { aplicarFiltro(e); marcar(null); tracar(); if (carrossel.matches) { rolando = Date.now(); lista.scrollTo({ left: 0 }); } voar(); };
+    abas.forEach((b) => b.addEventListener("click", () => filtrarEstado(b.dataset.estado)));
+    volta.addEventListener("click", () => filtrarEstado("all"));
+
+    // En el celular, deslizar las tarjetas mueve el mapa
+    let espera;
+    lista.addEventListener("scroll", () => {
+      if (!carrossel.matches) return;
+      clearTimeout(espera);
+      espera = setTimeout(() => {
+        if (Date.now() - rolando < 900) return;
+        const avanco = lista.scrollLeft / Math.max(1, lista.scrollWidth - lista.clientWidth); // así también se alcanzan la primera y la última
+        const meio = lista.getBoundingClientRect().left + avanco * lista.clientWidth;
+        const o = oficinas.filter((x) => x.el.offsetWidth).sort((a, b) => dist(a) - dist(b))[0];
+        function dist(x) { const r = x.el.getBoundingClientRect(); return Math.max(0, r.left - meio, meio - r.right); }
+        if (o && o !== aberta) { aberta = o; oficinas.forEach((x) => { x.el.classList.toggle("aberta", x === o); x.pino.classList.toggle("ativo", x === o); }); tracar(); voar(); }
+      }, 140);
+    }, { passive: true });
+
+    /*  Buscador */
+    let zips;
+    const carregarZips = () => zips ||= fetch("assets/mapa/zips.bin").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((buf) => {
+      const N = new DataView(buf).getUint32(0, true), d = new Uint16Array(buf, 4, N), la = new Uint16Array(buf, 4 + 2 * N, N), lo = new Uint16Array(buf, 4 + 4 * N, N);
+      const num = new Uint32Array(N); let a = 0; for (let i = 0; i < N; i++) num[i] = a += d[i];
+      return { num, em: (i) => ({ lat: 17 + (la[i] / 65535) * 55, lng: -180 + (lo[i] / 65535) * 116 }) };
+    }).catch((e) => { zips = null; throw e; });
+    const buscarZip = async (texto) => {
+      const { num, em } = await carregarZips(), z = +texto;
+      let a = 0, b = num.length; while (a < b) { const m = (a + b) >> 1; num[m] < z ? (a = m + 1) : (b = m); }
+      if (num[a] === z) return em(a);
+      // Códigos sin zona propia (apartados postales): el más próximo con el mismo prefijo
+      const viz = [a - 1, a].filter((i) => num[i] !== undefined && Math.floor(num[i] / 100) === Math.floor(z / 100) && Math.abs(num[i] - z) < 60).sort((x, y) => Math.abs(num[x] - z) - Math.abs(num[y] - z));
+      return viz.length ? em(viz[0]) : null;
+    };
+    const texto = (m) => (m < 1.5 ? "about a mile" : `about ${Math.round(m).toLocaleString("en-US")} miles`);
+    const avisar = (html, erro) => { msg.innerHTML = html; form.classList.toggle("erro", !!erro); campo.setAttribute("aria-invalid", !!erro); };
+    const localizar = (pos) => {
+      const p = projetar(pos.lat, pos.lng);
+      voce = { ...pos, p: pos.lat > 24 && pos.lat < 50 && pos.lng > -125 && pos.lng < -66 ? p : null }; // fuera del mapa: solo la distancia
+      eu.hidden = !voce.p;
+      oficinas.forEach((o) => { o.mi = milhas(voce, o); o.el.querySelector(".escritorio-milhas").textContent = `${Math.max(1, Math.round(o.mi)).toLocaleString("en-US")} mi`; });
+      oficinas.sort((a, b) => a.mi - b.mi).forEach((o) => lista.append(o.el));
+      const o = oficinas[0];
+      aplicarFiltro("all"); marcar(o); tracar(); voar();
+      avisar(`<b>${o.nome}</b> is your closest office, ${texto(o.mi)} away.`);
+      if (carrossel.matches) { campo.blur(); mapa.scrollIntoView({ block: "center", behavior: reduzir ? "auto" : "smooth" }); }
+    };
+    let ultimaBusca = "";
+    const buscar = async () => {
+      const v = campo.value;
+      if (!/^\d{5}$/.test(v)) return avisar("Enter a 5-digit ZIP code.", true);
+      ultimaBusca = v;
+      try {
+        const pos = await buscarZip(v);
+        if (campo.value !== v) return;
+        pos ? localizar(pos) : avisar("We couldn't find that ZIP code. Check the digits and try again.", true);
+      } catch { avisar("The search didn't load. Check your connection and try again.", true); }
+    };
+    campo.addEventListener("focus", () => carregarZips().catch(() => {}), { once: true });
+    campo.addEventListener("input", () => {
+      campo.value = campo.value.replace(/\D/g, "").slice(0, 5);
+      if (form.classList.contains("erro")) avisar("");
+      if (campo.value.length === 5 && campo.value !== ultimaBusca) buscar();
+    });
+    form.addEventListener("submit", (e) => { e.preventDefault(); buscar(); });
+    if (!("geolocation" in navigator)) gps.hidden = true;
+    gps.addEventListener("click", () => {
+      avisar("Finding your location…");
+      navigator.geolocation.getCurrentPosition(
+        (r) => { campo.value = ultimaBusca = ""; localizar({ lat: r.coords.latitude, lng: r.coords.longitude }); },
+        () => avisar("We couldn't get your location. Enter your ZIP code instead.", true),
+        { timeout: 10000, maximumAge: 600000 });
+    });
+
+    // Los contornos se descargan al acercarse a la sección
+    const desenharMapa = async () => {
+      const r = await fetch("assets/mapa/mapa.json"); if (!r.ok) throw new Error("mapa " + r.status);
+      const m = await r.json();
+      const via = (d, classe) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); p.setAttribute("class", classe); g.append(p); return p; };
+      via(m.resto, "m-resto");
+      for (const e in m.nossos) {
+        const p = via(m.nossos[e], "m-nosso"); p.dataset.e = e;
+        p.addEventListener("click", () => { if (estado !== e || aberta) filtrarEstado(e); });
+      }
+      via(m.condados, "m-condados");
+      rota = via("M0 0", "m-rota"); rota.setAttribute("pathLength", 1);
+      medir(); pintar(); tracar(); mapaPronto = true; mapa.classList.add("pronto");
+    };
+    let tentativas = 0;
+    const tentar = () => desenharMapa().catch(() => { if (++tentativas < 4) setTimeout(tentar, 700 * tentativas); });
+    new IntersectionObserver((es, ob) => { if (es.some((e) => e.isIntersecting)) { ob.disconnect(); tentar(); } }, { rootMargin: "900px" }).observe(mapa);
+    new IntersectionObserver(([e]) => mapa.classList.toggle("a-la-vista", e.isIntersecting)).observe(mapa);
+  }
 
   /*  ── "Apply for this location": elige la oficina en el formulario ──────  */
   document.querySelectorAll("[data-escritorio]").forEach((b) => b.addEventListener("click", () => {
