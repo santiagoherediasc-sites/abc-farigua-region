@@ -40,11 +40,11 @@ body {
 }
 /* Grano de película: elimina el aspecto "suave de IA" */
 body::after {
-  content: ""; position: fixed; inset: -50%; z-index: 90; pointer-events: none; opacity: .07;
+  content: ""; position: fixed; inset: -60px; z-index: 90; pointer-events: none; opacity: .07; will-change: transform;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   animation: grao 1s steps(4) infinite;
 }
-@keyframes grao { 25% { transform: translate(-3%, 2%); } 50% { transform: translate(2%, -3%); } 75% { transform: translate(-2%, -1%); } }
+@keyframes grao { 25% { transform: translate3d(-53px, 37px, 0); } 50% { transform: translate3d(41px, -55px, 0); } 75% { transform: translate3d(-38px, -21px, 0); } }
 
 img { max-width: 100%; display: block; }
 a { color: inherit; }
@@ -73,8 +73,8 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 
 /*  ── Apertura cinematográfica ────────────────────────────────────────────  */
 .cine { position: relative; height: var(--altura, 400vh); }
-.cine-palco { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
-.cine-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cine-palco { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; contain: layout paint style; }
+.cine-canvas { position: absolute; inset: 0; width: 100%; height: 100%; transform: translateZ(0); will-change: transform; }
 .cine-vinheta {
   position: absolute; inset: 0; pointer-events: none;
   background:
@@ -83,11 +83,12 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 }
 .momento {
   position: absolute; inset: auto var(--gutter) 12vh; max-width: 640px;
-  opacity: 0; transform: translateY(24px); filter: blur(6px);
-  transition: opacity .7s var(--ease), transform .9s var(--ease), filter .7s var(--ease);
+  opacity: 0; visibility: hidden; transform: translateY(24px);
+  transition: opacity .7s var(--ease), transform .9s var(--ease), visibility 0s .9s;
   pointer-events: none;
 }
-.momento.ativo { opacity: 1; transform: none; filter: none; pointer-events: auto; }
+.a-la-vista .momento { will-change: opacity, transform; }
+.momento.ativo { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition-delay: 0s; }
 .momento--direita { left: auto; right: var(--gutter); }
 .momento--centro { left: 50%; right: auto; transform: translate(-50%, 24px); text-align: center; width: min(640px, calc(100% - 2 * var(--gutter))); }
 .momento--centro.ativo { transform: translate(-50%, 0); }
@@ -103,6 +104,11 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 .cine-dica span { width: 1px; height: 38px; background: linear-gradient(var(--texto), transparent); animation: dica 2s var(--ease) infinite; }
 @keyframes dica { 0% { transform: scaleY(0); transform-origin: top; } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
 .cine.andou .cine-dica { opacity: 0; }
+.cine.andou .cine-dica span { animation-play-state: paused; }
+/* Con la película en movimiento debajo, el menú usa un fondo liso: el desenfoque se recalcularía en cada cuadro */
+.en-apertura .topo.rolou { background: rgb(5 0 58 / .74); backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* El botón del cierre solo se anima cuando se ve */
+.momento:not(.ativo) .botao--brilho, .momento:not(.ativo) .botao--brilho::after { animation-play-state: paused; }
 
 /*  ── Paneles (todo texto vive en un panel) ────────────────────────────────  */
 .painel {

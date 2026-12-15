@@ -20,24 +20,124 @@
   /*  ── Desplazamiento que reproduce el video ───────────────────────────────────────────  */
   const cine = document.querySelector(".cine");
   const canvas = cine && cine.querySelector(".cine-canvas");
-  if (cine && canvas && S.frames && S.frames.total) {
-    const ctx = canvas.getContext("2d");
-    const total = S.frames.total;
-    const hd = !celular && S.frames.desktopHD && (window.devicePixelRatio || 1) > 1.3 && innerWidth > 1000;
-    const padrao = celular ? S.frames.mobile : hd ? S.frames.desktopHD : S.frames.desktop;
-    const src = (i) => padrao.replace("{n}", String(i + 1).padStart(4, "0"));
-    const quadros = new Array(total);
-    const momentos = [...cine.querySelectorAll(".momento")];
-    let alvo = 0, atual = 0, desenhado = -1, alvoX = 0, atualX = 0;
 
-    let enCurso = 0, cargarSiguientes = () => {};
+  /*  Fuente principal: la película comprimida, descomprimida por la tarjeta gráfica (WebCodecs).
+      Solo se guardan en memoria los grupos de cuadros cercanos a la posición actual. */
+  function criarPelicula(cfg, falhar) {
+    const url = celular ? cfg.mobile : cfg.desktop;
+    const grupos = [];          // cuadros comprimidos, de GOP en GOP
+    const mapa = new Map();     // i → ImageBitmap listo para dibujar
+    const prontos = new Set();
+    let cab, dec, conf, ocupado = false, morto = false, lugar = 0, sentido = 1, vistos = 0;
+    const GOP = 8, adiante = celular ? 1 : 2;
+
+    const morrer = (e) => {
+      if (morto) return;
+      morto = true;
+      try { dec && dec.state !== "closed" && dec.close(); } catch {}
+      console.warn("Película no disponible, se usan los cuadros sueltos:", e && e.message || e);
+      falhar();
+    };
+    const desejados = () => {
+      const g = Math.floor(lugar / GOP), L = [g, g + sentido];
+      if (adiante > 1) L.push(g + 2 * sentido);
+      L.push(g - sentido);
+      return L;
+    };
+    const limpar = () => {
+      const D = desejados();
+      for (const g of prontos) if (!D.includes(g)) {
+        for (let i = g * GOP; i < (g + 1) * GOP; i++) { const b = mapa.get(i); if (b) { b.close(); mapa.delete(i); } }
+        prontos.delete(g);
+      }
+    };
+    const abrir = () => {
+      dec = new VideoDecoder({ output: (vf) => receber(vf), error: morrer });
+      dec.configure(conf);
+    };
+    let receber = () => {};
+
+    async function trabalhar() {
+      if (ocupado || morto || !dec) return;
+      const g = desejados().find((x) => grupos[x] && grupos[x].completo && !prontos.has(x));
+      if (g === undefined) return;
+      ocupado = true;
+      const espera = [];
+      receber = (vf) => {
+        const i = Math.round(vf.timestamp / 40000);
+        espera.push(createImageBitmap(vf).then((b) => {
+          vistos++;
+          if (mapa.has(i)) mapa.get(i).close();
+          mapa.set(i, b);
+        }).finally(() => vf.close()));
+      };
+      // Si el aparato acepta el video pero no entrega nada, se pasa a los cuadros sueltos
+      const guardia = setTimeout(() => { if (!vistos) morrer("sin respuesta del decodificador"); }, 5000);
+      try {
+        for (const q of grupos[g]) dec.decode(new EncodedVideoChunk({ type: q.k ? "key" : "delta", timestamp: q.i * 40000, duration: 40000, data: q.d }));
+        await dec.flush();
+        await Promise.all(espera);
+        prontos.add(g);
+      } catch (e) { morrer(e); }
+      clearTimeout(guardia);
+      ocupado = false;
+      if (morto) return;
+      limpar();
+      trabalhar();
+    }
+
+    (async () => {
+      const r = await fetch(url);
+      if (!r.ok || !r.body) throw new Error("HTTP " + r.status);
+      const leitor = r.body.getReader();
+      let pedacos = [], junto = 0;
+      const ler = async (n) => {             // espera hasta tener n bytes y los entrega
+        while (junto < n) {
+          const { done, value } = await leitor.read();
+          if (done) throw new Error("película incompleta");
+          pedacos.push(value); junto += value.length;
+        }
+        const sai = new Uint8Array(n); let k = 0;
+        while (k < n) {
+          const p = pedacos[0], t = Math.min(p.length, n - k);
+          sai.set(p.subarray(0, t), k); k += t;
+          if (t === p.length) pedacos.shift(); else pedacos[0] = p.subarray(t);
+        }
+        junto -= n;
+        return sai;
+      };
+      const n = await ler(4);
+      cab = JSON.parse(new TextDecoder().decode(await ler(new DataView(n.buffer).getUint32(0))));
+      conf = { codec: cab.codec, codedWidth: cab.w, codedHeight: cab.h, description: Uint8Array.from(atob(cab.desc), (c) => c.charCodeAt(0)) };
+      if (!(await VideoDecoder.isConfigSupported(conf)).supported) throw new Error("códec no admitido");
+      abrir();
+      for (let k = 0; k < cab.q.length && !morto; k++) {
+        const [i, tam, chave] = cab.q[k], g = Math.floor(k / GOP);
+        (grupos[g] = grupos[g] || []).push({ i, k: chave, d: await ler(tam) });
+        if ((k + 1) % GOP === 0 || k === cab.q.length - 1) { grupos[g].completo = true; trabalhar(); }
+      }
+    })().catch(morrer);
+
+    return {
+      total: cfg.total,
+      pegar: (i) => mapa.get(i),
+      pedir(i, dir) { lugar = i; if (dir) sentido = dir; trabalhar(); },
+    };
+  }
+
+  /*  Respaldo: cuadros sueltos en WebP, para navegadores sin WebCodecs */
+  function criarQuadros(frames) {
+    const total = frames.total, padrao = celular ? frames.mobile : frames.desktop;
+    const src = (i) => padrao.replace("{n}", String(i + 1).padStart(4, "0"));
+    const quadros = new Array(total), fila = [];
+    let enCurso = 0, k = 0;
+    const seguir = () => { while (enCurso < 12 && k < fila.length) carregar(fila[k++]); };
     const carregar = (i) => {
-      if (quadros[i]) return quadros[i];
-      const img = new Image();
-      img.decoding = "async";
+      const img = quadros[i] = new Image();
       let intentos = 0;
-      const terminar = () => { enCurso--; cargarSiguientes(); };
-      img.onload = () => { if (Math.round(atual) === i || desenhado === -1) desenhar(i, true); terminar(); };
+      const terminar = () => { enCurso--; seguir(); };
+      img.decoding = "async";
+      img.onload = terminar;
       // El alojamiento puede rechazar un cuadro suelto (503): se vuelve a pedir
       img.onerror = () => {
         if (++intentos > 4) return terminar();
@@ -45,64 +145,69 @@
       };
       enCurso++;
       img.src = src(i);
-      return (quadros[i] = img);
     };
-
     // Carga en pasadas (1 cada 8, luego 1 cada 4…) para cubrir toda la película temprano
-    carregar(0);
-    if (!reduzir) {
-      const fila = [];
-      for (const passo of [8, 4, 2, 1]) for (let i = 0; i < total; i += passo) if (!fila.includes(i)) fila.push(i);
-      let k = 0;
-      // Como máximo 12 a la vez: el siguiente se pide cuando termina uno
-      cargarSiguientes = () => { while (enCurso < 12 && k < fila.length) carregar(fila[k++]); };
-      cargarSiguientes();
-    }
+    const vistos = new Set();
+    for (const passo of [8, 4, 2, 1]) for (let i = 0; i < total; i += passo) if (!vistos.has(i)) { vistos.add(i); fila.push(i); }
+    seguir();
+    return { total, pegar: (i) => quadros[i] && quadros[i].complete && quadros[i].naturalWidth ? quadros[i] : null, pedir() {} };
+  }
 
-    const pronto = (i) => quadros[i] && quadros[i].complete && quadros[i].naturalWidth;
+  if (cine && canvas && S.frames && S.frames.total) {
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const palco = cine.querySelector(".cine-palco");
+    const momentos = [...cine.querySelectorAll(".momento")].map((el) => ({
+      el, de: parseFloat(el.dataset.de || 0), ate: parseFloat(el.dataset.ate || 1), anel: el.querySelector(".anel"), ativo: el.classList.contains("ativo"),
+    }));
+    let alvo = 0, atual = 0, alvoX = 0, atualX = 0;   // 0…1: película y tramo final
+    let desenhado = null;
+
+    // Primer cuadro: se ve de inmediato, mientras llega la película
+    const capa = new Image();
+    if (S.pelicula) { capa.onload = () => { if (!desenhado) desenhar(capa); }; capa.src = celular ? S.pelicula.capaMobile : S.pelicula.capa; }
+
+    const temCodec = S.pelicula && "VideoDecoder" in window && "EncodedVideoChunk" in window && location.protocol !== "file:";
+    let fonte = reduzir && S.pelicula ? { total: 1, pegar: () => null, pedir() {} }
+      : temCodec ? criarPelicula(S.pelicula, () => { fonte = criarQuadros(S.frames); })
+      : criarQuadros(S.frames);
+
     const maisProximo = (i) => {
-      for (let d = 0; d < total; d++) {
-        if (pronto(i - d)) return i - d;
-        if (pronto(i + d)) return i + d;
+      for (let d = 0; d < fonte.total; d++) {
+        const q = fonte.pegar(i - d) || fonte.pegar(i + d);
+        if (q) return q;
       }
-      return -1;
+      return null;
     };
 
-    const ajustar = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(canvas.clientWidth * dpr);
-      canvas.height = Math.round(canvas.clientHeight * dpr);
-      desenhado = -1;
-      desenhar(Math.round(atual), true);
-    };
-
-    function desenhar(i, forcar) {
-      const j = maisProximo(i);
-      if (j < 0 || (j === desenhado && !forcar)) return;
-      const img = quadros[j];
+    function desenhar(img) {
+      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
       const cw = canvas.width, ch = canvas.height;
-      const escala = Math.max(cw / img.naturalWidth, ch / img.naturalHeight); // "cubierta"
-      const w = img.naturalWidth * escala, h = img.naturalHeight * escala;
-      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      const escala = Math.max(cw / iw, ch / ih); // "cubierta"
+      const w = iw * escala, h = ih * escala;
+      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, (cw - w) / 2, (ch - h) / 2, w, h);
-      desenhado = j;
+      desenhado = img;
     }
 
-    // El recorrido se divide en: película (cuadros) + tramo final (data-extra, en vh)
+    // El recorrido se divide en: película + tramo final (data-extra, en vh).
+    // Se mide una sola vez (y al cambiar de tamaño), no en cada cuadro.
     const extraVh = parseFloat(cine.dataset.extra || 0);
-    const progresso = () => {
-      const r = cine.getBoundingClientRect();
-      const extra = (extraVh * innerHeight) / 100;
-      const curso = cine.offsetHeight - innerHeight - extra;
-      return Math.min(1, Math.max(0, -r.top / (curso || 1)));
+    const alturaVh = parseFloat(getComputedStyle(cine).getPropertyValue("--altura")) || 400;
+    let topoCine = 0, curso = 1, extra = 0;
+    const ajustar = () => {
+      const H = cine.offsetHeight;
+      topoCine = cine.getBoundingClientRect().top + scrollY;
+      extra = (H * extraVh) / alturaVh;
+      curso = H - palco.offsetHeight - extra;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+      if (w === canvas.width && h === canvas.height) return; // la barra del navegador en el celular no obliga a redibujar
+      canvas.width = w; canvas.height = h;
+      const q = maisProximo(Math.round(atual * (fonte.total - 1))) || (capa.complete && capa.naturalWidth ? capa : null);
+      if (q) desenhar(q);
     };
-    const progressoExtra = () => {
-      const extra = (extraVh * innerHeight) / 100;
-      if (!extra) return 0;
-      const r = cine.getBoundingClientRect();
-      const curso = cine.offsetHeight - innerHeight - extra;
-      return Math.min(1, Math.max(0, (-r.top - curso) / extra));
-    };
+    const progresso = () => Math.min(1, Math.max(0, (scrollY - topoCine) / (curso || 1)));
+    const progressoExtra = () => (extra ? Math.min(1, Math.max(0, (scrollY - topoCine - curso) / extra)) : 0);
     const revelar = criarRevela();
 
 
@@ -119,7 +224,7 @@
       const suave = (t) => t * t * (3 - 2 * t);
       const faixa = (p, a, b) => suave(clamp((p - a) / (b - a)));
       // Último cuadro de la película, en la mejor resolución disponible (en el celular se necesita el cuadro completo, no el recorte)
-      const ultimo = (S.frames.desktopHD && innerWidth > 1000 ? S.frames.desktopHD : S.frames.desktop).replace("{n}", String(total).padStart(4, "0"));
+      const ultimo = (S.frames.desktopHD && innerWidth > 1000 ? S.frames.desktopHD : S.frames.desktop).replace("{n}", String(S.frames.total).padStart(4, "0"));
       let pedida = false, ws = 0, hs = 0, ultimoP = -1, emVideo = false;
 
       function medir() {
@@ -186,6 +291,8 @@
         const ativo = p > 0.0005 && pronta;
         rv.classList.toggle("on", !!ativo);
         if (!ativo) {
+          if (ultimoP === -2) return;
+          ultimoP = -2;
           if (vinheta) vinheta.style.opacity = "";
           cabeca.style.opacity = 0; ui.classList.remove("pronta"); estadoVideo(false);
           return;
@@ -210,38 +317,55 @@
       };
     }
 
-    const atualizarMomentos = (p) => {
+    let ultimoM = -1, ocultos = false;
+    const atualizarMomentos = (p, ocultar) => {
+      if (p === ultimoM && ocultar === ocultos) return;
+      ultimoM = p; ocultos = ocultar;
       for (const m of momentos) {
-        const de = parseFloat(m.dataset.de || 0), ate = parseFloat(m.dataset.ate || 1);
-        m.classList.toggle("ativo", p >= de && (p < ate || (ate >= 1 && p >= 1)));
+        const on = !ocultar && p >= m.de && (p < m.ate || (m.ate >= 1 && p >= 1));
+        if (on !== m.ativo) { m.ativo = on; m.el.classList.toggle("ativo", on); }
+        if (on && m.anel) m.anel.style.setProperty("--giro", (p * 3600).toFixed(1) + "deg"); // contorno que gira con el desplazamiento
       }
-      cine.style.setProperty("--giro", (p * 3600).toFixed(1) + "deg"); // contorno que gira con el desplazamiento
-      const andou = p > 0.02;
-      cine.classList.toggle("andou", andou);
+      cine.classList.toggle("andou", p > 0.02);
     };
 
-    const quadro = () => {
-      alvo = progresso() * (total - 1);
-      atual += (alvo - atual) * 0.18; // suaviza: sensación de película, no de diapositiva
-      if (Math.abs(alvo - atual) < 0.05) atual = alvo;
-      desenhar(Math.round(atual));
-      atualizarMomentos(atual / (total - 1));
+    let antes = 0, rodando = false;
+    const quadro = (t) => {
+      if (!rodando) return;
+      // Suavizado según el tiempo real: se siente igual a 60, 120 o 30 imágenes por segundo
+      const dt = Math.min(64, t - antes || 16.7); antes = t;
+      const k = 1 - Math.exp(-dt / 84);
+      alvo = progresso();
+      const dif = alvo - atual;
+      atual = Math.abs(dif) < 0.0002 ? alvo : atual + dif * k;
+      const i = Math.round(atual * (fonte.total - 1));
+      fonte.pedir(i, Math.sign(dif));
+      const q = maisProximo(i);
+      if (q && q !== desenhado) desenhar(q);
       if (revelar) {
         alvoX = progressoExtra();
-        atualX += (alvoX - atualX) * 0.16;
-        if (Math.abs(alvoX - atualX) < 0.0004) atualX = alvoX;
-        revelar(atualX, Math.round(atual) >= total - 2);
+        atualX = Math.abs(alvoX - atualX) < 0.0004 ? alvoX : atualX + (alvoX - atualX) * k;
+        revelar(atualX, atual > 0.99);
         cine.classList.toggle("revelando", atualX > 0.004);
-        if (atualX > 0.004) momentos.forEach((m) => m.classList.remove("ativo"));
       }
+      atualizarMomentos(atual, !!revelar && atualX > 0.004);
       requestAnimationFrame(quadro);
     };
 
     addEventListener("resize", ajustar);
     ajustar();
-    if (reduzir && revelar) { const r0 = () => revelar(progressoExtra(), true); addEventListener("scroll", r0, { passive: true }); r0(); }
-    if (reduzir) atualizarMomentos(0);
-    else requestAnimationFrame(quadro);
+    if (reduzir) {
+      atualizarMomentos(0, false);
+      if (revelar) { const r0 = () => revelar(progressoExtra(), true); addEventListener("scroll", r0, { passive: true }); r0(); }
+    } else {
+      // El ciclo solo trabaja mientras la apertura está en pantalla
+      new IntersectionObserver(([e]) => {
+        cine.classList.toggle("a-la-vista", e.isIntersecting);
+        document.documentElement.classList.toggle("en-apertura", e.isIntersecting);
+        if (e.isIntersecting && !rodando) { rodando = true; antes = 0; requestAnimationFrame(quadro); }
+        else if (!e.isIntersecting) rodando = false;
+      }).observe(cine);
+    }
   }
 
   /*  ── Parallax leve en las artes ────────────────────────────────────────────  */
@@ -255,7 +379,8 @@
         a.style.transform = `translate3d(0, ${(c * -60).toFixed(1)}px, 0) scale(1.08)`;
       }
     };
-    addEventListener("scroll", () => requestAnimationFrame(mover), { passive: true });
+    let pedidoArte = false;
+    addEventListener("scroll", () => { if (!pedidoArte) { pedidoArte = true; requestAnimationFrame(() => { pedidoArte = false; mover(); }); } }, { passive: true });
     mover();
   }
 
