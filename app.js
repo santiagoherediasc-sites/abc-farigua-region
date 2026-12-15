@@ -3,6 +3,19 @@
   const reduzir = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const celular = matchMedia("(max-width: 760px)").matches;
 
+  /*  ── Logo e imágenes de las secciones: reintentar si el alojamiento falla ── */
+  const reintentar = (img) => {
+    const n = +(img.dataset.intentos || 0) + 1;
+    if (n > 4) return;
+    img.dataset.intentos = n;
+    const base = img.getAttribute("src").split("?")[0];
+    setTimeout(() => { img.src = base + "?r=" + n; }, 400 * n);
+  };
+  document.querySelectorAll("img").forEach((img) => {
+    img.addEventListener("error", () => reintentar(img));
+    if (img.getAttribute("src") && img.complete && !img.naturalWidth) reintentar(img);
+  });
+
 
   /*  ── Desplazamiento que reproduce el video ───────────────────────────────────────────  */
   const cine = document.querySelector(".cine");
@@ -17,12 +30,21 @@
     const momentos = [...cine.querySelectorAll(".momento")];
     let alvo = 0, atual = 0, desenhado = -1, alvoX = 0, atualX = 0;
 
+    let enCurso = 0, cargarSiguientes = () => {};
     const carregar = (i) => {
       if (quadros[i]) return quadros[i];
       const img = new Image();
       img.decoding = "async";
+      let intentos = 0;
+      const terminar = () => { enCurso--; cargarSiguientes(); };
+      img.onload = () => { if (Math.round(atual) === i || desenhado === -1) desenhar(i, true); terminar(); };
+      // El alojamiento puede rechazar un cuadro suelto (503): se vuelve a pedir
+      img.onerror = () => {
+        if (++intentos > 4) return terminar();
+        setTimeout(() => { img.src = src(i) + "?r=" + intentos; }, 400 * intentos);
+      };
+      enCurso++;
       img.src = src(i);
-      img.onload = () => { if (Math.round(atual) === i || desenhado === -1) desenhar(i, true); };
       return (quadros[i] = img);
     };
 
@@ -32,8 +54,9 @@
       const fila = [];
       for (const passo of [8, 4, 2, 1]) for (let i = 0; i < total; i += passo) if (!fila.includes(i)) fila.push(i);
       let k = 0;
-      const lote = () => { for (let n = 0; n < 6 && k < fila.length; n++) carregar(fila[k++]); if (k < fila.length) setTimeout(lote, 40); };
-      lote();
+      // Como máximo 12 a la vez: el siguiente se pide cuando termina uno
+      cargarSiguientes = () => { while (enCurso < 12 && k < fila.length) carregar(fila[k++]); };
+      cargarSiguientes();
     }
 
     const pronto = (i) => quadros[i] && quadros[i].complete && quadros[i].naturalWidth;
