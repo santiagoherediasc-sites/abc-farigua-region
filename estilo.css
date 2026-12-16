@@ -881,3 +881,9 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
 }
 .globo-trilho { overflow-anchor: none; }
 @media (pointer: coarse) { .en-globo .topo.rolou { background: rgb(5 6 10 / .97); backdrop-filter: none; -webkit-backdrop-filter: none; } } /* sin desenfoque sobre el globo: en el celular lo frena */
+
+/*  ── Celular: la primera sección sube a ocupar el vacío que queda debajo de la laptop ──
+    100svh − (centro 44svh + media pantalla 25.9vw + base). Va con las medidas de etapas() en app.js. */
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+  #about { margin-top: min(0px, calc(26vw + 8px - 56svh)); padding-top: 60px; }
+}

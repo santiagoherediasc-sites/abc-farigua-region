@@ -244,7 +244,7 @@
       let pedida = false, ws = 0, hs = 0, ultimoP = -1, emVideo = false, altoCabeca = 0, topoCabeca = 0, E, cabe = false;
 
       function medir() {
-        const vw = innerWidth, vh = innerHeight;
+        const vw = innerWidth, vh = palco.offsetHeight; // el alto de la escena no cambia cuando se esconde la barra del navegador
         ws = Math.max(vw, (vh * 16) / 9); hs = (ws * 9) / 16;   // pantalla que cubre la vista, igual que el lienzo
         note.style.setProperty("--u", ws / 100 + "px");
         altoCabeca = cabeca.offsetHeight; topoCabeca = cabeca.offsetTop;
@@ -257,10 +257,11 @@
       }
       // Rectángulos (centro y ancho de la pantalla) en cada etapa
       function etapas() {
-        const vw = innerWidth, vh = innerHeight, cel = vw <= 640;
+        const vw = innerWidth, vh = palco.offsetHeight, cel = vw <= 640;
         const sw = cel ? vw * 0.92 : Math.min(vw * 0.8, ((vh - 240) * 16) / 9);
         return {
           a: { w: ws, x: vw / 2, y: vh / 2 },
+          // Si en celular cambia .92 o .44, ajustar también el margen de #about en estilo.css
           c: { w: sw, x: vw / 2, y: vh * (cel ? 0.44 : 0.535) },
         };
       }
