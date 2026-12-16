@@ -812,6 +812,9 @@
     let globo = null, usado = false; // usado: la persona ya tocó el mapa y no se vuelve a cerrar
     const criarGlobo = (dados) => {
       const ctx = lona.getContext("2d");
+      // En el celular se dibuja más liviano: menos píxeles y sin los puntos que no se alcanzan a distinguir
+      const tactil = matchMedia("(pointer: coarse)").matches, MINIMO = tactil ? .6 : .3;
+      let nitidez = tactil ? 1.5 : 2, detalle = MINIMO;
       const LON = -96.6, LAT = 38.7;
       const ler = (r, q) => {
         const N = r.length / 2, v = new Float32Array(N * 3), a = new Float32Array(N * 2); let x = 0, y = 0;
@@ -848,28 +851,50 @@
         }
         s[0] = cx + R * (X + (f.a[2 * i] - X) * m); s[1] = cy + R * (-Y + (f.a[2 * i + 1] + Y) * m); s[2] = Z;
       };
-      const formas = (L, ctx = lona.getContext("2d")) => {
+      let buf = new Float32Array(8192);
+      const formas = (L, minimo = detalle) => {
         ctx.beginPath();
         for (const f of L) {
           let visivel = false; for (let i = 0; i < f.N && !visivel; i += 3) visivel = M[6] * f.v[3 * i] + M[7] * f.v[3 * i + 1] + M[8] * f.v[3 * i + 2] > 0;
           if (!visivel) continue;
-          let ant = null;
+          let ant = null, k = 0, ux = 0, uy = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+          const por = (x, y) => {
+            if (k + 2 > buf.length) { const maior = new Float32Array(buf.length * 2); maior.set(buf); buf = maior; }
+            buf[k++] = ux = x; buf[k++] = uy = y;
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          };
           for (let i = 0; i < f.N; i++) {
             ponto(f, i);
             const ang = s[2] < 0 ? Math.atan2(s[1] - cy, s[0] - cx) : null;
+            if (k && ang === null && ant === null && Math.abs(s[0] - ux) + Math.abs(s[1] - uy) < minimo) continue;
             if (ang !== null && ant !== null) { // por detrás se avanza siguiendo el borde, nunca cruzando el globo
               let d = ang - ant; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
-              for (let j = 1, n2 = Math.ceil(Math.abs(d) / .12); j < n2; j++) ctx.lineTo(cx + R * Math.cos(ant + (d * j) / n2), cy + R * Math.sin(ant + (d * j) / n2));
+              for (let j = 1, n2 = Math.ceil(Math.abs(d) / .12); j < n2; j++) por(cx + R * Math.cos(ant + (d * j) / n2), cy + R * Math.sin(ant + (d * j) / n2));
             }
-            i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]);
+            por(s[0], s[1]);
             ant = ang;
           }
+          if (x1 < -3 || x0 > w + 3 || y1 < -3 || y0 > hh + 3) continue; // quedó fuera de la pantalla
+          ctx.moveTo(buf[0], buf[1]); for (let i = 2; i < k; i += 2) ctx.lineTo(buf[i], buf[i + 1]);
           ctx.closePath();
         }
       };
+      /*  Alto de la pantalla. En el celular la barra de direcciones se esconde al deslizar y cambia innerHeight
+          a mitad de la animación: se usa el alto mayor (100lvh), que no se mueve, y solo se vuelve a medir si cambia el ancho. */
+      let alto = innerHeight, anchoMedido = 0, topoFixo = 0;
+      const medirTela = () => {
+        const ancho = document.documentElement.clientWidth;
+        topoFixo = parseFloat(getComputedStyle(oficinasEl).top) || 0;
+        if (!tactil) { alto = innerHeight; return; }
+        if (ancho === anchoMedido) return;
+        anchoMedido = ancho;
+        const regla = document.createElement("div"); regla.style.cssText = "position:fixed;top:0;width:0;height:100lvh;visibility:hidden";
+        document.body.append(regla); alto = Math.max(innerHeight, regla.offsetHeight); regla.remove();
+      };
       const medirGlobo = () => {
-        w = document.documentElement.clientWidth; hh = Math.max(480, innerHeight - (parseFloat(getComputedStyle(oficinasEl).top) || 110) + 20); // empieza 20 px más arriba que el bloque
-        dpr = Math.min(devicePixelRatio || 1, 2);
+        medirTela();
+        w = document.documentElement.clientWidth; hh = Math.max(480, alto - (topoFixo || 110) + 20); // empieza 20 px más arriba que el bloque
+        dpr = Math.min(devicePixelRatio || 1, nitidez);
         const W2 = Math.round(w * dpr), H2 = Math.round(hh * dpr);
         if (lona.width !== W2 || lona.height !== H2) { lona.width = W2; lona.height = H2; lona.style.width = w + "px"; lona.style.height = hh + "px"; }
         const a = oficinasEl.getBoundingClientRect(), b = mapa.getBoundingClientRect();
@@ -877,17 +902,19 @@
         kf = kBase; fim = { x: b.left + W / 2, y: b.top - a.top + 20 + H / 2 + 5 * kf };
       };
       const suave = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+      const cubre = (f) => Math.hypot(Math.max(cx, w - cx), Math.max(cy, hh - cy)) < R * f; // el planeta llena la pantalla
       // La corteza: océano, meridianos y los demás países
-      const corteza = (ctx) => {
+      const corteza = () => {
         let gr = ctx.createRadialGradient(cx - R * .34, cy - R * .4, R * .08, cx, cy, R);
         gr.addColorStop(0, "#15357f"); gr.addColorStop(.5, "#0a1b47"); gr.addColorStop(1, "#040a1d");
         ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
         ctx.lineWidth = 1.5; ctx.strokeStyle = "rgb(120 190 255 / .8)"; ctx.stroke();
-        ctx.save(); ctx.clip(); // nada se asoma fuera del planeta
+        // Nada se asoma fuera del planeta: el recorte solo hace falta mientras se aplana y todavía se ve el borde
+        const recorte = m > 0 && !cubre(1); ctx.save(); if (recorte) ctx.clip();
         ctx.beginPath();
         for (const f of grade) { let dentro = false; for (let i = 0; i < f.N; i++) { ponto(f, i); if (s[2] < 0) { dentro = false; continue; } dentro ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); dentro = true; } }
         ctx.lineWidth = .8; ctx.strokeStyle = "rgb(130 180 255 / .16)"; ctx.stroke();
-        formas(terra, ctx); ctx.fillStyle = "rgb(60 112 226 / .42)"; ctx.fill(); ctx.lineWidth = .9; ctx.strokeStyle = "rgb(132 182 255 / .6)"; ctx.stroke();
+        formas(terra, tactil ? 1.2 : MINIMO); ctx.fillStyle = "rgb(60 112 226 / .42)"; ctx.fill(); ctx.lineWidth = .9; ctx.strokeStyle = "rgb(132 182 255 / .6)"; ctx.stroke();
         ctx.restore();
       };
       const desenhar = (p, antes) => {
@@ -900,14 +927,17 @@
         girar(LON + (1 - giro) * 78 + (1 - antes) * 46, LAT - (1 - giro) * 22);
         if (resto > 0) {
           ctx.globalAlpha = resto;
+          if (!cubre(.86)) {
           const gr = ctx.createRadialGradient(cx, cy, R * .86, cx, cy, R * 1.26);
           gr.addColorStop(0, "rgb(52 120 255 / 0)"); gr.addColorStop(.34, "rgb(60 130 255 / .42)"); gr.addColorStop(.55, "rgb(40 100 240 / .15)"); gr.addColorStop(1, "rgb(30 80 220 / 0)");
           ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, R * 1.26, 0, 7); ctx.fill();
-          corteza(ctx);
+          }
+          corteza();
         }
         const us = suave((p - .1) / .28);
+        detalle = tactil ? 1.3 - .7 * suave((p - .6) / .25) : MINIMO; // contornos completos justo al llegar al mapa
         ctx.globalAlpha = us; ctx.lineJoin = "round";
-        formas(outros); ctx.fillStyle = "rgb(120 150 255 / .05)"; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = `rgb(160 185 255 / ${(.17 + .25 * resto).toFixed(3)})`; ctx.stroke();
+        if (us > .004) { formas(outros); ctx.fillStyle = "rgb(120 150 255 / .05)"; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = `rgb(160 185 255 / ${(.17 + .25 * resto).toFixed(3)})`; ctx.stroke(); }
         ctx.globalAlpha = Math.max(us, .75);
         formas(nossos); ctx.fillStyle = "rgb(52 104 232 / .34)"; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = "#5f9bff"; ctx.stroke();
         ctx.globalAlpha = 1 - suave((p - .86) / .12);
@@ -917,12 +947,22 @@
       // Posición en el recorrido: 0 = recién fijado, 1 = mapa listo
       let p = -1, ult = -9, antesT = 0, vivo = false;
       const alvo = () => {
-        const r = trilho.getBoundingClientRect(), topo = parseFloat(getComputedStyle(oficinasEl).top) || 0;
-        return { p: Math.min(1, Math.max(0, (topo - r.top) / (cursoEl.offsetHeight || 1))), antes: Math.min(1, Math.max(0, 1 - (r.top - topo) / innerHeight)) };
+        const r = trilho.getBoundingClientRect(), topo = topoFixo;
+        return { p: Math.min(1, Math.max(0, (topo - r.top) / (cursoEl.offsetHeight || 1))), antes: Math.min(1, Math.max(0, 1 - (r.top - topo) / alto)) };
+      };
+      /*  Si el celular no alcanza a seguir el ritmo, se baja la resolución del globo una sola vez.
+          Se compara con su propio ritmo en reposo: en ahorro de batería todo va a 30 por segundo y eso no es lentitud. */
+      let reposo = [], carga = [], dibujo = false;
+      const vigilar = (dt) => {
+        if (!tactil || nitidez < 1.5) return;
+        const L = dibujo ? carga : reposo; L.push(dt); if (L.length > 14) L.shift();
+        if (carga.length < 14 || reposo.length < 5) return;
+        const medio = (v) => [...v].sort((a, b) => a - b)[v.length >> 1], total = carga.reduce((a, b) => a + b, 0) / 14;
+        if (total > Math.max(22, medio(reposo) * 1.4)) { nitidez = 1.1; medirGlobo(); ult = -9; }
       };
       const ciclo = (t) => {
         if (!vivo) return;
-        const dt = Math.min(64, t - antesT || 16.7); antesT = t;
+        const bruto = t - antesT, dt = Math.min(64, bruto || 16.7); if (antesT && bruto < 250) vigilar(bruto); antesT = t; dibujo = false;
         const q = alvo(), a = usado ? 1 : q.p;
         p = p < 0 ? a : Math.abs(a - p) < .0005 ? a : p + (a - p) * (1 - Math.exp(-dt / 95));
         const chave = p + q.antes;
@@ -932,14 +972,14 @@
           oficinasEl.classList.toggle("abriu", p > .85);
           svg.style.opacity = troca.toFixed(3); lona.style.opacity = (1 - suave((p - .93) / .07)).toFixed(3);
           lona.style.visibility = p >= 1 ? "hidden" : "visible";
-          if (p < 1) desenhar(p, q.antes);
+          if (p < 1) { desenhar(p, q.antes); dibujo = true; }
         }
         requestAnimationFrame(ciclo);
       };
       medirGlobo();
-      addEventListener("resize", () => { medirGlobo(); ult = -9; });
+      addEventListener("resize", () => { if (tactil && document.documentElement.clientWidth === anchoMedido) return; medirGlobo(); ult = -9; });
       new ResizeObserver(() => { medirGlobo(); ult = -9; }).observe(mapa);
-      new IntersectionObserver(([e]) => { if (e.isIntersecting && !vivo) { vivo = true; antesT = 0; medirGlobo(); requestAnimationFrame(ciclo); } else if (!e.isIntersecting) vivo = false; }).observe(trilho);
+      new IntersectionObserver(([e]) => { document.documentElement.classList.toggle("en-globo", e.isIntersecting); if (e.isIntersecting && !vivo) { vivo = true; antesT = 0; medirGlobo(); requestAnimationFrame(ciclo); } else if (!e.isIntersecting) vivo = false; }).observe(trilho);
       // Con el teclado se llega directo al buscador, sin recorrer la animación
       oficinasEl.addEventListener("focusin", () => { usado = true; });
       oficinasEl.addEventListener("click", () => { usado = true; });

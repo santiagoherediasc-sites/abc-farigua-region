@@ -867,6 +867,7 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
 .com-globo .oficinas { position: sticky; top: 110px; }
 .com-globo .mapa { position: relative; top: 0; }
 .com-globo .mapa-svg { transition: none; }
+.com-globo .oficinas:not(.abriu) .mapa-svg, .com-globo .mapa.longe .mapa-svg { will-change: opacity; } /* el relevo globo → mapa no redibuja los contornos */
 .com-globo .oficinas-painel, .com-globo .mapa-pinos { transition: opacity .6s var(--ease), transform .8s var(--ease); }
 .com-globo .oficinas:not(.abriu) .oficinas-painel { opacity: 0; transform: translateX(36px); pointer-events: none; }
 .com-globo .oficinas:not(.abriu) .mapa-pinos { opacity: 0; pointer-events: none; }
@@ -878,3 +879,4 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
   .com-globo .oficinas:not(.abriu) :is(.cep, .abas, .escritorios) { opacity: 0; pointer-events: none; }
 }
 .globo-trilho { overflow-anchor: none; }
+@media (pointer: coarse) { .en-globo .topo.rolou { background: rgb(5 6 10 / .97); backdrop-filter: none; -webkit-backdrop-filter: none; } } /* sin desenfoque sobre el globo: en el celular lo frena */
