@@ -206,18 +206,34 @@
       const q = maisProximo(Math.round(atual * (fonte.total - 1))) || (capa.complete && capa.naturalWidth ? capa : null);
       if (q) desenhar(q);
     };
-    const progresso = () => Math.min(1, Math.max(0, (scrollY - topoCine) / (curso || 1)));
+    /*  Ritmo de la película: [recorrido en vh, punto de la película]. Los tramos lentos (llegada a la ciudad y avance
+        por la oficina) piden menos scroll. No frenar más la entrada por el vidrio (.34–.45): tiene pocos cuadros
+        y con más recorrido se ve a saltos; si falta tiempo para leer, ampliar data-de / data-ate del texto.
+        Si cambia el total (440), ajustar --altura en index.html: 100 + total + data-extra. */
+    const RITMO = [[0, 0], [88, .24], [133, .34], [190, .45], [345, .84], [440, 1]];
+    const curva = (() => { // interpolación cúbica monótona: cambia de velocidad sin escalones
+      const n = RITMO.length, X = RITMO.map((r) => r[0] / RITMO[n - 1][0]), Y = RITMO.map((r) => r[1]);
+      const d = X.slice(1).map((x, i) => (Y[i + 1] - Y[i]) / (x - X[i]));
+      const t = X.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : 2 / (1 / d[i - 1] + 1 / d[i])));
+      return (x) => {
+        if (x <= 0) return 0; if (x >= 1) return 1;
+        let i = 0; while (x > X[i + 1]) i++;
+        const h = X[i + 1] - X[i], u = (x - X[i]) / h, v = 1 - u;
+        return Y[i] * v * v * (1 + 2 * u) + Y[i + 1] * u * u * (3 - 2 * u) + h * u * v * (t[i] * v - t[i + 1] * u);
+      };
+    })();
+    const progresso = () => curva((scrollY - topoCine) / (curso || 1));
     const progressoExtra = () => (extra ? Math.min(1, Math.max(0, (scrollY - topoCine - curso) / extra)) : 0);
     const revelar = criarRevela();
 
 
-    /*  Tramo final: la escena se aleja y resulta estar en la pantalla de una laptop; la pantalla pasa al video
-        y la cámara vuelve a acercarse hasta dejarla como reproductor. */
+    /*  Tramo final, en un solo movimiento: la escena se aleja, resulta estar en la pantalla de una laptop,
+        y en ese mismo alejamiento la pantalla pasa al video y queda como reproductor. */
     function criarRevela() {
       const rv = cine.querySelector(".revela");
       if (!rv) return null;
       const note = rv.querySelector(".note"), cena = rv.querySelector(".note-cena"),
-        previa = rv.querySelector(".note-previa"), filme = rv.querySelector(".note-video"),
+        vidro = rv.querySelector(".note-vidro"), previa = rv.querySelector(".note-previa"), filme = rv.querySelector(".note-video"),
         cabeca = cine.querySelector(".revela-cabeca"), ui = cine.querySelector(".revela-ui"),
         play = cine.querySelector(".revela-play"), vinheta = cine.querySelector(".cine-vinheta");
       const clamp = (x) => Math.min(1, Math.max(0, x));
@@ -225,23 +241,27 @@
       const faixa = (p, a, b) => suave(clamp((p - a) / (b - a)));
       // Último cuadro de la película, en la mejor resolución disponible (en el celular se necesita el cuadro completo, no el recorte)
       const ultimo = (S.frames.desktopHD && innerWidth > 1000 ? S.frames.desktopHD : S.frames.desktop).replace("{n}", String(S.frames.total).padStart(4, "0"));
-      let pedida = false, ws = 0, hs = 0, ultimoP = -1, emVideo = false;
+      let pedida = false, ws = 0, hs = 0, ultimoP = -1, emVideo = false, altoCabeca = 0, topoCabeca = 0, E, cabe = false;
 
       function medir() {
         const vw = innerWidth, vh = innerHeight;
         ws = Math.max(vw, (vh * 16) / 9); hs = (ws * 9) / 16;   // pantalla que cubre la vista, igual que el lienzo
         note.style.setProperty("--u", ws / 100 + "px");
+        altoCabeca = cabeca.offsetHeight; topoCabeca = cabeca.offsetTop;
+        // Medidas fijas de la pantalla final: se calculan aquí y no en cada cuadro
+        E = etapas();
+        const w = E.c.w, h = (w * 9) / 16;
+        Object.assign(ui.style, { left: E.c.x - w / 2 + "px", top: E.c.y - h / 2 + "px", width: w + "px", height: h + "px", borderRadius: (0.45 * w) / 100 + "px" });
+        cabe = E.c.y - h / 2 - 14 > topoCabeca + altoCabeca; // el título va encima de la laptop solo si cabe (celular y tableta en vertical)
         ultimoP = -1;
       }
       // Rectángulos (centro y ancho de la pantalla) en cada etapa
       function etapas() {
         const vw = innerWidth, vh = innerHeight, cel = vw <= 640;
-        const sw1 = cel ? vw * 0.82 : Math.min(vw * 0.6, ((vh * 0.5) * 16) / 9);
-        const sw2 = cel ? vw * 0.92 : Math.min(vw * 0.88, ((vh - 150) * 16) / 9);
+        const sw = cel ? vw * 0.92 : Math.min(vw * 0.8, ((vh - 240) * 16) / 9);
         return {
           a: { w: ws, x: vw / 2, y: vh / 2 },
-          b: { w: sw1, x: vw / 2, y: vh * (cel ? 0.46 : 0.56) },
-          c: { w: sw2, x: vw / 2, y: vh * (cel ? 0.44 : 0.535) },
+          c: { w: sw, x: vw / 2, y: vh * (cel ? 0.44 : 0.535) },
         };
       }
       const mistura = (A, B, t) => ({ w: A.w * Math.pow(B.w / A.w, t), x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t });
@@ -256,8 +276,8 @@
         if (on === emVideo) return;
         emVideo = on;
         rv.classList.toggle("video", on);
+        note.style.setProperty("--luz", on ? 1 : 0);
         if (on) {
-          if (previa.preload === "none") { previa.preload = "auto"; previa.load(); }
           previa.play().catch(() => {});
         } else {
           previa.pause();
@@ -287,6 +307,7 @@
       return (p, fimFilme) => {
         if (p > 0 && !pedida) { pedida = true; cena.src = ultimo; }
         if (!pedida && fimFilme) { pedida = true; cena.src = ultimo; }
+        if (pedida && previa.preload === "none") { previa.preload = "auto"; previa.load(); previa.play().catch(() => {}); } // ya en marcha antes del alejamiento: arrancarlo a mitad de camino lo frena
         const pronta = cena.complete && cena.naturalWidth;
         const ativo = p > 0.0005 && pronta;
         rv.classList.toggle("on", !!ativo);
@@ -299,21 +320,14 @@
         }
         if (Math.abs(p - ultimoP) < 0.00005) return;
         ultimoP = p;
-        const E = etapas();
-        // 0.00–0.40 se aleja (todo era una pantalla) · 0.40–0.60 quieta, pasa al video · 0.60–0.88 se acerca · 0.88–1 reproductor
-        const t1 = faixa(p, 0, 0.4), t2 = faixa(p, 0.6, 0.88);
-        const R = t2 > 0 ? mistura(E.b, E.c, t2) : mistura(E.a, E.b, t1);
-        aplicarRet(R);
-        note.style.setProperty("--r", clamp(t1 * 3).toFixed(3));
+        // 0.00–0.64 se aleja (todo era una pantalla); a los 0.28 ya se ve el marco y entra el video · 0.64–1 reproductor quieto
+        const t1 = faixa(p, 0, 0.64);
+        aplicarRet(mistura(E.a, E.c, t1));
+        vidro.style.opacity = clamp(t1 * 3).toFixed(3);
         if (vinheta) vinheta.style.opacity = (1 - clamp(t1 * 2.5)).toFixed(3);
-        estadoVideo(p >= 0.44);
-        note.style.setProperty("--luz", emVideo ? 1 : 0);
-        cabeca.style.opacity = (faixa(p, 0.34, 0.44) * (1 - faixa(p, 0.6, 0.68))).toFixed(3);
-        cabeca.style.transform = `translateY(${(-24 * faixa(p, 0.6, 0.68)).toFixed(1)}px)`;
-        // Capa de texto y botón alineada con la pantalla final
-        const k = E.c.w / ws, w = E.c.w, h = (w * 9) / 16;
-        Object.assign(ui.style, { left: E.c.x - w / 2 + "px", top: E.c.y - h / 2 + "px", width: w + "px", height: h + "px", borderRadius: 0.45 * k * (ws / 100) + "px" });
-        ui.classList.toggle("pronta", p >= 0.9);
+        estadoVideo(p >= 0.28);
+        ui.classList.toggle("pronta", p >= 0.6);
+        cabeca.style.opacity = cabe ? faixa(p, 0.36, 0.58).toFixed(3) : 0;
       };
     }
 
@@ -324,7 +338,7 @@
       for (const m of momentos) {
         const on = !ocultar && p >= m.de && (p < m.ate || (m.ate >= 1 && p >= 1));
         if (on !== m.ativo) { m.ativo = on; m.el.classList.toggle("ativo", on); }
-        if (on && m.anel) m.anel.style.setProperty("--giro", (p * 3600).toFixed(1) + "deg"); // contorno que gira con el desplazamiento
+        if (on && m.anel) m.anel.style.setProperty("--giro", (p * 1900).toFixed(1) + "deg"); // contorno que gira con el desplazamiento
       }
       cine.classList.toggle("andou", p > 0.02);
     };
@@ -334,7 +348,7 @@
       if (!rodando) return;
       // Suavizado según el tiempo real: se siente igual a 60, 120 o 30 imágenes por segundo
       const dt = Math.min(64, t - antes || 16.7); antes = t;
-      const k = 1 - Math.exp(-dt / 84);
+      const k = 1 - Math.exp(-dt / 110);
       alvo = progresso();
       const dif = alvo - atual;
       atual = Math.abs(dif) < 0.0002 ? alvo : atual + dif * k;
@@ -345,7 +359,7 @@
       if (revelar) {
         alvoX = progressoExtra();
         atualX = Math.abs(alvoX - atualX) < 0.0004 ? alvoX : atualX + (alvoX - atualX) * k;
-        revelar(atualX, atual > 0.99);
+        revelar(atualX, atual > 0.9);
         cine.classList.toggle("revelando", atualX > 0.004);
       }
       atualizarMomentos(atual, !!revelar && atualX > 0.004);
