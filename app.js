@@ -805,6 +805,148 @@
         { timeout: 10000, maximumAge: 600000 });
     });
 
+    /*  Globo terráqueo: con el scroll gira hasta Estados Unidos, se acerca y deja el mapa plano.
+        Termina exactamente sobre los contornos del SVG, así el relevo no se nota. */
+    const oficinasEl = document.querySelector(".oficinas"), trilho = document.querySelector(".globo-trilho");
+    const lona = document.querySelector(".globo"), cursoEl = document.querySelector(".globo-curso");
+    let globo = null, usado = false; // usado: la persona ya tocó el mapa y no se vuelve a cerrar
+    const criarGlobo = (dados) => {
+      const ctx = lona.getContext("2d");
+      const LON = -96.6, LAT = 38.7;
+      const ler = (r, q) => {
+        const N = r.length / 2, v = new Float32Array(N * 3), a = new Float32Array(N * 2); let x = 0, y = 0;
+        for (let i = 0; i < N; i++) {
+          x += r[2 * i]; y += r[2 * i + 1];
+          const lo = (x / q) * rad, la = (y / q) * rad;
+          v[3 * i] = Math.cos(la) * Math.sin(lo); v[3 * i + 1] = Math.sin(la); v[3 * i + 2] = Math.cos(la) * Math.cos(lo);
+          plano(x / q, y / q, a, 2 * i);
+        }
+        return { N, v, a };
+      };
+      // Albers en unidades de radio, con Estados Unidos en el centro
+      const plano = (lng, lat, o, k) => { const d = ((lng + 96 + 540) % 360) - 180, [px, py] = cru(d, lat); o[k] = px - centro[0]; o[k + 1] = -(py - centro[1]); };
+      const terra = dados.terra.map((r) => ler(r, 10));
+      const nossos = [], outros = [];
+      for (const e in dados.estados) for (const r of dados.estados[e]) (NOMES[e] ? nossos : outros).push(ler(r, 50));
+      const linhas = [];
+      for (let lo = -180; lo < 180; lo += 15) { const r = []; for (let la = -80; la <= 80; la += 4) r.push([lo, la]); linhas.push(r); }
+      for (let la = -75; la <= 75; la += 15) { const r = []; for (let lo = -180; lo <= 180; lo += 4) r.push([lo, la]); linhas.push(r); }
+      const grade = linhas.map((r) => { let x = 0, y = 0; return ler(r.flatMap(([a, b]) => { const d = [a - x, b - y]; x = a; y = b; return d; }), 1); });
+      const focos = oficinas.map((o) => ler([o.lng, o.lat], 1));
+      let M, m = 0, R = 1, cx = 0, cy = 0, w = 0, hh = 0, dpr = 1, fim = null, kf = 1;
+      const s = new Float32Array(3);
+      const girar = (lon, lat) => {
+        const a = lon * rad, b = lat * rad, sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b);
+        M = [ca, 0, -sa, -sb * sa, cb, -sb * ca, cb * sa, sb, cb * ca];
+      };
+      const ponto = (f, i) => {
+        const x = f.v[3 * i], y = f.v[3 * i + 1], z = f.v[3 * i + 2];
+        let X = M[0] * x + M[2] * z, Y = M[3] * x + M[4] * y + M[5] * z; const Z = M[6] * x + M[7] * y + M[8] * z;
+        if (Z < 0) { // del otro lado: se apoya en el borde del globo
+          const q = Math.hypot(X, Y) || 1; X /= q; Y /= q;
+          s[0] = cx + R * X; s[1] = cy - R * Y; s[2] = -1; return;
+        }
+        s[0] = cx + R * (X + (f.a[2 * i] - X) * m); s[1] = cy + R * (-Y + (f.a[2 * i + 1] + Y) * m); s[2] = Z;
+      };
+      const formas = (L, ctx = lona.getContext("2d")) => {
+        ctx.beginPath();
+        for (const f of L) {
+          let visivel = false; for (let i = 0; i < f.N && !visivel; i += 3) visivel = M[6] * f.v[3 * i] + M[7] * f.v[3 * i + 1] + M[8] * f.v[3 * i + 2] > 0;
+          if (!visivel) continue;
+          let ant = null;
+          for (let i = 0; i < f.N; i++) {
+            ponto(f, i);
+            const ang = s[2] < 0 ? Math.atan2(s[1] - cy, s[0] - cx) : null;
+            if (ang !== null && ant !== null) { // por detrás se avanza siguiendo el borde, nunca cruzando el globo
+              let d = ang - ant; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+              for (let j = 1, n2 = Math.ceil(Math.abs(d) / .12); j < n2; j++) ctx.lineTo(cx + R * Math.cos(ant + (d * j) / n2), cy + R * Math.sin(ant + (d * j) / n2));
+            }
+            i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]);
+            ant = ang;
+          }
+          ctx.closePath();
+        }
+      };
+      const medirGlobo = () => {
+        w = document.documentElement.clientWidth; hh = Math.max(480, innerHeight - (parseFloat(getComputedStyle(oficinasEl).top) || 110) + 20); // empieza 20 px más arriba que el bloque
+        dpr = Math.min(devicePixelRatio || 1, 2);
+        const W2 = Math.round(w * dpr), H2 = Math.round(hh * dpr);
+        if (lona.width !== W2 || lona.height !== H2) { lona.width = W2; lona.height = H2; lona.style.width = w + "px"; lona.style.height = hh + "px"; }
+        const a = oficinasEl.getBoundingClientRect(), b = mapa.getBoundingClientRect();
+        lona.style.left = -a.left + "px";
+        kf = kBase; fim = { x: b.left + W / 2, y: b.top - a.top + 20 + H / 2 + 5 * kf };
+      };
+      const suave = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+      // La corteza: océano, meridianos y los demás países
+      const corteza = (ctx) => {
+        let gr = ctx.createRadialGradient(cx - R * .34, cy - R * .4, R * .08, cx, cy, R);
+        gr.addColorStop(0, "#15357f"); gr.addColorStop(.5, "#0a1b47"); gr.addColorStop(1, "#040a1d");
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = "rgb(120 190 255 / .8)"; ctx.stroke();
+        ctx.save(); ctx.clip(); // nada se asoma fuera del planeta
+        ctx.beginPath();
+        for (const f of grade) { let dentro = false; for (let i = 0; i < f.N; i++) { ponto(f, i); if (s[2] < 0) { dentro = false; continue; } dentro ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); dentro = true; } }
+        ctx.lineWidth = .8; ctx.strokeStyle = "rgb(130 180 255 / .16)"; ctx.stroke();
+        formas(terra, ctx); ctx.fillStyle = "rgb(60 112 226 / .42)"; ctx.fill(); ctx.lineWidth = .9; ctx.strokeStyle = "rgb(132 182 255 / .6)"; ctx.stroke();
+        ctx.restore();
+      };
+      const desenhar = (p, antes) => {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, hh);
+        // Un solo acercamiento continuo: gira hasta Estados Unidos, llega, y el resto del mundo se desvanece
+        const giro = suave(p / .5), zoom = suave(p / .82), ida = suave((p - .3) / .52), resto = 1 - suave((p - .56) / .28);
+        const R0 = Math.min(w * .4, hh * .37), R1 = 1300 * kf;
+        R = R0 * Math.pow(R1 / R0, zoom); m = suave((p - .44) / .38); // m: la curvatura se aplana sin que se note
+        cx = w / 2 + (fim.x - w / 2) * ida; cy = hh * .5 + (fim.y - hh * .5) * ida;
+        girar(LON + (1 - giro) * 78 + (1 - antes) * 46, LAT - (1 - giro) * 22);
+        if (resto > 0) {
+          ctx.globalAlpha = resto;
+          const gr = ctx.createRadialGradient(cx, cy, R * .86, cx, cy, R * 1.26);
+          gr.addColorStop(0, "rgb(52 120 255 / 0)"); gr.addColorStop(.34, "rgb(60 130 255 / .42)"); gr.addColorStop(.55, "rgb(40 100 240 / .15)"); gr.addColorStop(1, "rgb(30 80 220 / 0)");
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, R * 1.26, 0, 7); ctx.fill();
+          corteza(ctx);
+        }
+        const us = suave((p - .1) / .28);
+        ctx.globalAlpha = us; ctx.lineJoin = "round";
+        formas(outros); ctx.fillStyle = "rgb(120 150 255 / .05)"; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = `rgb(160 185 255 / ${(.17 + .25 * resto).toFixed(3)})`; ctx.stroke();
+        ctx.globalAlpha = Math.max(us, .75);
+        formas(nossos); ctx.fillStyle = "rgb(52 104 232 / .34)"; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = "#5f9bff"; ctx.stroke();
+        ctx.globalAlpha = 1 - suave((p - .86) / .12);
+        for (const f of focos) { ponto(f, 0); if (s[2] < 0) continue; ctx.fillStyle = "rgb(32 197 232 / .28)"; ctx.beginPath(); ctx.arc(s[0], s[1], 8, 0, 7); ctx.fill(); ctx.fillStyle = "#b9f1fc"; ctx.beginPath(); ctx.arc(s[0], s[1], 2.6, 0, 7); ctx.fill(); }
+        ctx.globalAlpha = 1;
+      };
+      // Posición en el recorrido: 0 = recién fijado, 1 = mapa listo
+      let p = -1, ult = -9, antesT = 0, vivo = false;
+      const alvo = () => {
+        const r = trilho.getBoundingClientRect(), topo = parseFloat(getComputedStyle(oficinasEl).top) || 0;
+        return { p: Math.min(1, Math.max(0, (topo - r.top) / (cursoEl.offsetHeight || 1))), antes: Math.min(1, Math.max(0, 1 - (r.top - topo) / innerHeight)) };
+      };
+      const ciclo = (t) => {
+        if (!vivo) return;
+        const dt = Math.min(64, t - antesT || 16.7); antesT = t;
+        const q = alvo(), a = usado ? 1 : q.p;
+        p = p < 0 ? a : Math.abs(a - p) < .0005 ? a : p + (a - p) * (1 - Math.exp(-dt / 95));
+        const chave = p + q.antes;
+        if (chave !== ult) {
+          ult = chave;
+          const troca = suave((p - .86) / .12);
+          oficinasEl.classList.toggle("abriu", p > .85);
+          svg.style.opacity = troca.toFixed(3); lona.style.opacity = (1 - suave((p - .93) / .07)).toFixed(3);
+          lona.style.visibility = p >= 1 ? "hidden" : "visible";
+          if (p < 1) desenhar(p, q.antes);
+        }
+        requestAnimationFrame(ciclo);
+      };
+      medirGlobo();
+      addEventListener("resize", () => { medirGlobo(); ult = -9; });
+      new ResizeObserver(() => { medirGlobo(); ult = -9; }).observe(mapa);
+      new IntersectionObserver(([e]) => { if (e.isIntersecting && !vivo) { vivo = true; antesT = 0; medirGlobo(); requestAnimationFrame(ciclo); } else if (!e.isIntersecting) vivo = false; }).observe(trilho);
+      // Con el teclado se llega directo al buscador, sin recorrer la animación
+      oficinasEl.addEventListener("focusin", () => { usado = true; });
+      oficinasEl.addEventListener("click", () => { usado = true; });
+    };
+    if (!reduzir && trilho) trilho.classList.add("com-globo"); else oficinasEl.classList.add("abriu");
+    const semGlobo = () => { trilho.classList.remove("com-globo"); oficinasEl.classList.add("abriu"); svg.style.opacity = ""; };
+
     // Los contornos se descargan al acercarse a la sección
     const desenharMapa = async () => {
       const r = await fetch("assets/mapa/mapa.json"); if (!r.ok) throw new Error("mapa " + r.status);
@@ -818,10 +960,13 @@
       via(m.condados, "m-condados");
       rota = via("M0 0", "m-rota"); rota.setAttribute("pathLength", 1);
       medir(); pintar(); tracar(); mapaPronto = true; mapa.classList.add("pronto");
+      if (trilho.classList.contains("com-globo")) {
+        try { const g2 = await fetch("assets/mapa/globo.json"); if (!g2.ok) throw 0; criarGlobo(await g2.json()); } catch (e) { semGlobo(); }
+      }
     };
     let tentativas = 0;
-    const tentar = () => desenharMapa().catch(() => { if (++tentativas < 4) setTimeout(tentar, 700 * tentativas); });
-    new IntersectionObserver((es, ob) => { if (es.some((e) => e.isIntersecting)) { ob.disconnect(); tentar(); } }, { rootMargin: "900px" }).observe(mapa);
+    const tentar = () => desenharMapa().catch(() => { if (++tentativas < 4) setTimeout(tentar, 700 * tentativas); else semGlobo(); });
+    new IntersectionObserver((es, ob) => { if (es.some((e) => e.isIntersecting)) { ob.disconnect(); tentar(); } }, { rootMargin: "1600px" }).observe(mapa);
     new IntersectionObserver(([e]) => mapa.classList.toggle("a-la-vista", e.isIntersecting)).observe(mapa);
   }
 
