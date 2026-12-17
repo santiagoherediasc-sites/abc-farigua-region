@@ -609,7 +609,8 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
   .linha-tempo::before, .linha-tempo::after { left: 9px; }
   .marco { grid-template-columns: minmax(0, 1fr); }
   .marco::before { left: 9px; top: 28px; }
-  .marco > .caixa, .marco:nth-child(even) > .caixa { grid-column: 1; margin: 0 0 0 38px; transform: translateY(var(--sube)); }
+  .marco > .caixa, .marco:nth-child(even) > .caixa { grid-column: 1; margin: 0 0 0 38px; }
+  .marco:not(.visto) > .caixa { transform: translateY(var(--sube)); } /* solo antes de entrar: si no, las pares se quedaban corridas sobre la siguiente */
 }
 @media (max-width: 640px) {
   .historias, .mentores, .divisoes-grade { grid-template-columns: minmax(0, 1fr); }
