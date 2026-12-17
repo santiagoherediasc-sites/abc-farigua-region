@@ -2,7 +2,7 @@ window.SITE = {
   nome: "ABC Farigua Region",
 
   whatsapp: {
-    numero: "13214180000", // digits only, with country code
+    numero: "10000000000", // EJEMPLO: poner aquí el número real, solo dígitos y con código de país
     mensagem: "Hi! I'd like to learn more about joining ABC Farigua Region.",
   },
 
@@ -12,6 +12,9 @@ window.SITE = {
     web3formsChave: "",
     assunto: "New application from the ABC Farigua Region website",
   },
+
+  // Podcast Proof You Can: api/episodes.js trae solo los episodios nuevos del canal (funciona en Vercel)
+  podcast: { canal: "https://www.youtube.com/@ProofYouCanPodcast", api: "api/episodes" },
 
   // Respaldo para navegadores antiguos
   frames: {

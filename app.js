@@ -390,7 +390,9 @@
       for (const a of artes) {
         const r = a.parentElement.getBoundingClientRect();
         if (r.bottom < 0 || r.top > innerHeight) continue;
-        const c = (r.top + r.height / 2 - innerHeight / 2) / innerHeight;
+        let c = (r.top + r.height / 2 - innerHeight / 2) / innerHeight;
+        // En una sección muy alta el desplazamiento sacaba el borde difuminado de la imagen y se veía un corte recto
+        if (a.classList.contains("arte--historias")) c = Math.max(-1, Math.min(1, c));
         a.style.transform = `translate3d(0, ${(c * -60).toFixed(1)}px, 0) scale(1.08)`;
       }
     };
@@ -411,6 +413,15 @@
   if (formEl) new IntersectionObserver(([e]) => { formNaTela = e.isIntersecting; aoRolar(); }).observe(formEl);
   addEventListener("scroll", aoRolar, { passive: true });
   aoRolar();
+
+  /*  ── Menú del celular ──────────────────────────────────────────────────  */
+  const menuBotao = document.querySelector(".menu-botao");
+  if (menuBotao) {
+    const abrirMenu = (v) => { topo.classList.toggle("menu-aberto", v); menuBotao.setAttribute("aria-expanded", v); menuBotao.setAttribute("aria-label", v ? "Close menu" : "Open menu"); };
+    menuBotao.addEventListener("click", () => abrirMenu(!topo.classList.contains("menu-aberto")));
+    document.addEventListener("click", (e) => { if (!menuBotao.contains(e.target)) abrirMenu(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && topo.classList.contains("menu-aberto")) { abrirMenu(false); menuBotao.focus(); } });
+  }
 
   /*  ── Títulos palabra por palabra ──────────────────────────────────────  */
   document.querySelectorAll("[data-split]").forEach((t) => {
@@ -458,10 +469,17 @@
     const el = e.target;
     el.classList.add("visto");
     el.querySelectorAll("[data-contar]").forEach(contar);
-    if (el.classList.contains("surgir")) setTimeout(() => el.classList.add("feito"), 1600);
+    setTimeout(() => { if (el.classList.contains("surgir")) el.classList.add("feito"); (el.classList.contains("marco") ? el.firstElementChild : el).classList.remove("cerca"); }, 1000);
     io.unobserve(el);
-  }), { threshold: 0.16, rootMargin: "0px 0px -6% 0px" });
-  document.querySelectorAll(".revelar, .surgir, .titulo, .etiqueta, .marco").forEach((el) => io.observe(el));
+  }), { threshold: 0, rootMargin: "0px 0px 8% 0px" });
+  // Un poco antes de entrar, el navegador ya lo deja dibujado en su propia capa
+  const ioCerca = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    const el = e.target;
+    if (!el.classList.contains("visto")) (el.classList.contains("marco") ? el.firstElementChild : el).classList.add("cerca");
+    ioCerca.unobserve(el);
+  }), { rootMargin: "0px 0px 60% 0px" });
+  document.querySelectorAll(".revelar, .surgir, .titulo, .etiqueta, .marco").forEach((el) => { io.observe(el); if (!reduzir && !el.classList.contains("etiqueta")) ioCerca.observe(el); });
   document.querySelectorAll("[data-ano]").forEach((el) => (el.textContent = new Date().getFullYear()));
 
   /*  ── Luz que sigue al cursor + leve inclinación en mentores ────────────  */
@@ -534,18 +552,48 @@
     atualizar();
   }
 
-  /*  ── Filtros con pestañas (historias y oficinas) ───────────────────────  */
-  const filtrar = (botoes, itens, chave, attr) => botoes.forEach((b) => b.addEventListener("click", () => {
-    botoes.forEach((x) => { x.classList.toggle("ativa", x === b); x.setAttribute("aria-selected", x === b); });
-    let j = 0;
-    itens.forEach((it) => {
-      const mostra = b.dataset[chave] === "all" || it.dataset[attr] === b.dataset[chave];
-      it.classList.toggle("oculto", !mostra);
-      it.classList.remove("filtrado");
-      if (mostra) { void it.offsetWidth; it.style.setProperty("--j", j++); it.classList.add("filtrado", "visto", "feito"); }
+  /*  ── Dudas y respuestas: cada pregunta abre la historia de un agente ─────
+      Avanza sola (la barra de la pregunta muestra cuánto falta). Se detiene al pasar el cursor
+      y, en cuanto la persona elige una duda, deja de avanzar. */
+  const duvidas = document.querySelector(".duvidas");
+  if (duvidas) {
+    const lista = duvidas.querySelector(".duvidas-lista"), palcoD = duvidas.querySelector(".duvidas-palco");
+    const botoes = [...lista.children], telas = [...palcoD.children], DUR = 8000;
+    let atualD = 0, tempo = 0, antes = 0, solo = !reduzir, dentro = false, visivel = false;
+    const abrirD = (k) => {
+      atualD = (k + botoes.length) % botoes.length; tempo = 0;
+      botoes.forEach((b, n) => {
+        const on = n === atualD;
+        b.classList.toggle("ativa", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; b.style.setProperty("--t", 0);
+        telas[n].classList.toggle("ativa", on);
+      });
+      const b = botoes[atualD]; // en el celular la lista es horizontal: se centra la elegida sin mover la página
+      if (lista.scrollWidth > lista.clientWidth + 4) lista.scrollTo({ left: b.offsetLeft - (lista.clientWidth - b.offsetWidth) / 2, behavior: reduzir ? "auto" : "smooth" });
+    };
+    const escolher = (k) => { solo = false; duvidas.classList.add("manual"); abrirD(k); };
+    botoes.forEach((b, k) => b.addEventListener("click", () => escolher(k)));
+    lista.addEventListener("keydown", (e) => {
+      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (d) { e.preventDefault(); escolher(atualD + d); botoes[atualD].focus({ preventScroll: true }); }
     });
-  }));
-  filtrar([...document.querySelectorAll("[data-filtro]")], [...document.querySelectorAll(".historia")], "filtro", "tipo");
+    duvidas.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") dentro = true; });
+    duvidas.addEventListener("pointerleave", () => (dentro = false));
+    let xd = null;
+    palcoD.addEventListener("touchstart", (e) => { xd = e.touches[0].clientX; }, { passive: true });
+    palcoD.addEventListener("touchend", (e) => { if (xd === null) return; const d = e.changedTouches[0].clientX - xd; xd = null; if (Math.abs(d) > 45) escolher(atualD + (d < 0 ? 1 : -1)); });
+    const cicloD = (t) => {
+      if (!visivel || !solo) return;
+      const dt = Math.min(100, t - (antes || t)); antes = t;
+      if (!dentro && !duvidas.querySelector(":focus-visible")) {
+        tempo += dt;
+        if (tempo >= DUR) abrirD(atualD + 1); else botoes[atualD].style.setProperty("--t", (tempo / DUR).toFixed(3));
+      }
+      requestAnimationFrame(cicloD);
+    };
+    new IntersectionObserver(([e]) => { const v = e.isIntersecting; if (v && !visivel) { visivel = true; antes = 0; requestAnimationFrame(cicloD); } visivel = v; }, { threshold: 0.25 }).observe(duvidas);
+    duvidas.classList.add("pronto");
+    abrirD(0);
+  }
 
   /*  ── Carrusel de videos de agentes ──────────────────────────────────── */
   const vPalco = document.querySelector(".videos-palco");
@@ -556,7 +604,7 @@
     let atualV = Math.max(0, cards.findIndex((c) => c.hasAttribute("data-inicial")));
     cards.forEach((c, k) => {
       const p = document.createElement("button");
-      p.type = "button"; p.setAttribute("aria-label", `Show ${c.dataset.nome}'s story`);
+      p.type = "button"; p.setAttribute("aria-label", `Show the ${c.dataset.nome} story`);
       p.addEventListener("click", () => ir(k));
       pontos.append(p);
     });
@@ -572,13 +620,22 @@
       });
       [...pontos.children].forEach((p, k) => p.classList.toggle("ativo", k === atualV));
     };
-    const ir = (k) => { atualV = (k + N) % N; pausarTodos(null); posicionar(); };
+    /*  Pasa solo a la siguiente tarjeta cada 4 segundos. Nunca reproduce: eso lo decide la persona con el play.
+        Espera mientras hay un video empezado, la sección no se ve o alguien está usando el carrusel. */
+    const PAUSA = 4000;
+    let relogio, retido = false, vVisivel = false;
+    const armar = () => {
+      clearTimeout(relogio);
+      if (reduzir || retido || !vVisivel || document.hidden) return;
+      relogio = setTimeout(() => { if (x0 !== null || document.querySelector(".videos :focus-visible")) return armar(); ir(atualV + 1); }, PAUSA);
+    };
+    const ir = (k) => { atualV = (k + N) % N; retido = false; pausarTodos(null); posicionar(); armar(); };
     document.querySelectorAll(".videos-seta").forEach((b) => b.addEventListener("click", () => ir(atualV + +b.dataset.dir)));
     cards.forEach((c, k) => {
       const v = c.querySelector("video"), barraV = c.querySelector(".video-barra i");
       const alternar = () => { if (v.paused) { pausarTodos(c); v.play().catch(() => {}); } else v.pause(); };
       c.addEventListener("click", (ev) => { if (arrastou) return; if (!c.classList.contains("centro")) return ir(k); alternar(); });
-      v.addEventListener("play", () => c.classList.add("tocando", "iniciado"));
+      v.addEventListener("play", () => { c.classList.add("tocando", "iniciado"); retido = true; clearTimeout(relogio); });
       v.addEventListener("pause", () => c.classList.remove("tocando"));
       v.addEventListener("ended", () => { c.classList.remove("tocando", "iniciado"); v.currentTime = 0; barraV.style.setProperty("--t", "0%"); ir(k + 1); });
       v.addEventListener("timeupdate", () => barraV.style.setProperty("--t", (v.currentTime / (v.duration || 1) * 100).toFixed(2) + "%"));
@@ -586,7 +643,8 @@
     // Deslizar con el dedo o el mouse
     let x0 = null, arrastou = false;
     vPalco.addEventListener("pointerdown", (e) => { x0 = e.clientX; arrastou = false; });
-    vPalco.addEventListener("pointermove", (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 12) arrastou = true; });
+    vPalco.addEventListener("pointermove", (e) => { armar(); // si está moviendo el cursor encima, se le da tiempo
+       if (x0 !== null && Math.abs(e.clientX - x0) > 12) arrastou = true; });
     addEventListener("pointerup", (e) => {
       if (x0 === null) return;
       const dx = e.clientX - x0; x0 = null;
@@ -599,7 +657,8 @@
       if (e.key === " " || e.key === "Enter") { e.preventDefault(); cards[atualV].click(); }
     });
     // Si la sección sale de pantalla, el video se pausa
-    new IntersectionObserver(([e]) => { if (!e.isIntersecting) pausarTodos(null); }, { threshold: 0.15 }).observe(vPalco);
+    new IntersectionObserver(([e]) => { vVisivel = e.isIntersecting; if (!vVisivel) pausarTodos(null); armar(); }, { threshold: 0.15 }).observe(vPalco);
+    document.addEventListener("visibilitychange", armar);
     posicionar();
   }
 
@@ -608,7 +667,7 @@
   if (trilho) [...trilho.children].forEach((p) => { const c = p.cloneNode(true); c.setAttribute("aria-hidden", "true"); trilho.append(c); });
 
   /*  ── Mapa de oficinas y buscador por código postal ─────────────────────
-      Para agregar o quitar una oficina basta con editar su <article> en index.html (data-lat / data-lng). */
+      Para agregar o quitar una oficina basta con editar su <article> en index.html y en locations.html (data-lat / data-lng). */
   const mapa = document.querySelector(".mapa");
   if (mapa) {
     const svg = mapa.querySelector(".mapa-svg"), g = svg.querySelector("g"), pinos = mapa.querySelector(".mapa-pinos");
@@ -617,8 +676,8 @@
     const abas = [...document.querySelectorAll(".aba[data-estado]")];
     const carrossel = matchMedia("(max-width: 980px)");
     const NS = "http://www.w3.org/2000/svg";
-    const NOMES = { FL: "Florida", TX: "Texas", UT: "Utah", OK: "Oklahoma" };
-    const ROTULO = { FL: [27.2, -85.9], TX: [30, -99.7], UT: [35.6, -111.6], OK: [37.3, -97.6] }; // dónde va el nombre de cada estado
+    const NOMES = { TX: "Texas", UT: "Utah", OK: "Oklahoma" };
+    const ROTULO = { TX: [30, -99.7], UT: [35.6, -111.6], OK: [37.3, -97.6] }; // dónde va el nombre de cada estado
     let rota, estado = "all", aberta = null, voce = null, mapaPronto = false;
 
     // Proyección Albers (la misma de los contornos)
@@ -1004,7 +1063,7 @@
 
     // Los contornos se descargan al acercarse a la sección
     const desenharMapa = async () => {
-      const r = await fetch("assets/mapa/mapa.json"); if (!r.ok) throw new Error("mapa " + r.status);
+      const r = await fetch("assets/mapa/mapa.json?v=2"); if (!r.ok) throw new Error("mapa " + r.status);
       const m = await r.json();
       const via = (d, classe) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); p.setAttribute("class", classe); g.append(p); return p; };
       via(m.resto, "m-resto");
@@ -1016,7 +1075,7 @@
       rota = via("M0 0", "m-rota"); rota.setAttribute("pathLength", 1);
       medir(); pintar(); tracar(); mapaPronto = true; mapa.classList.add("pronto");
       if (trilho.classList.contains("com-globo")) {
-        try { const g2 = await fetch("assets/mapa/globo.json"); if (!g2.ok) throw 0; criarGlobo(await g2.json()); } catch (e) { semGlobo(); }
+        try { const g2 = await fetch("assets/mapa/globo.json?v=2"); if (!g2.ok) throw 0; criarGlobo(await g2.json()); } catch (e) { semGlobo(); }
       }
     };
     let tentativas = 0;
@@ -1028,10 +1087,14 @@
   /*  ── "Apply for this location": elige la oficina en el formulario ──────  */
   document.querySelectorAll("[data-escritorio]").forEach((b) => b.addEventListener("click", () => {
     const sel = document.getElementById("f-local");
-    if (sel) sel.value = b.dataset.escritorio;
+    if (!sel) return void (location.href = "apply.html?office=" + encodeURIComponent(b.dataset.escritorio)); // página sin formulario
+    sel.value = b.dataset.escritorio;
     document.getElementById("contact").scrollIntoView({ behavior: reduzir ? "auto" : "smooth" });
     setTimeout(() => document.getElementById("f-nome")?.focus({ preventScroll: true }), 900);
   }));
+
+  const pedida = new URLSearchParams(location.search).get("office"), selLocal = document.getElementById("f-local");
+  if (pedida && selLocal) { const o = [...selLocal.options].find((x) => x.text === pedida); if (o) { o.selected = true; selLocal.closest(".campo").classList.add("elegida"); } }
 
   /*  ── Preguntas frecuentes ──────────────────────────────────────────────  */
   document.querySelectorAll(".faq-q").forEach((q) => q.addEventListener("click", () => {
@@ -1083,18 +1146,100 @@
         : pontos < 0
         ? { t: "This isn't a remote position", p: "This role requires in-person collaboration and office presence every day. If you're looking for a 100% remote job, it isn't the right fit.", d: "M12 8v5M12 16.5v.5M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" }
         : { t: "Sales isn't for everyone", p: "Based on your answers, a commission-driven environment might be outside your comfort zone. If you're ready to grow and challenge yourself, we'd still love to talk.", d: "M4 19.5h16M6 16l4-4.5 3 3 5.5-6.5" };
-      trocar(`<div class="quiz-resultado">${icone(r.d)}<h3>${r.t}</h3><p>${r.p}</p><div class="quiz-acoes">${pontos >= 0 ? '<a class="botao botao--brilho" href="#contact">Apply now</a>' : ""}<button class="link-seta" type="button" data-refazer>Retake the assessment</button></div></div>`)
+      trocar(`<div class="quiz-resultado">${icone(r.d)}<h3>${r.t}</h3><p>${r.p}</p><div class="quiz-acoes">${pontos >= 0 ? '<a class="botao botao--brilho" href="#application" data-seguir>Continue to apply</a>' : ""}<button class="link-seta" type="button" data-refazer>Retake the assessment</button></div></div>`)
         .querySelector("[data-refazer]").addEventListener("click", () => { i = 0; pontos = 0; respostas = []; if (campo) campo.value = ""; if (anexo) anexo.hidden = true; mostrar(); });
       if (campo) campo.value = `${r.t} (score ${pontos}) | ` + respostas.join(" | ");
       if (anexo && pontos >= 0) { anexo.hidden = false; anexo.textContent = "✓ Your fit assessment will be attached to this application."; }
     };
+    // Al terminar el test se abre el formulario, que está en la misma página
+    const solicitud = document.getElementById("application");
+    palco.addEventListener("click", (e) => {
+      if (!solicitud) return;
+      if (e.target.closest("[data-refazer]")) solicitud.hidden = true;
+      if (!e.target.closest("[data-seguir]")) return;
+      e.preventDefault(); solicitud.hidden = false;
+      solicitud.scrollIntoView({ behavior: reduzir ? "auto" : "smooth" });
+      setTimeout(() => document.getElementById("f-nome")?.focus({ preventScroll: true }), 900);
+    });
     mostrar();
+  }
+
+  /*  ── Proof You Can: reproductor, capítulos y lista de episodios ─────────  */
+  const ep = document.getElementById("ep");
+  if (ep && window.EPISODIOS) {
+    const el = (tag, classe, txt) => { const e = document.createElement(tag); if (classe) e.className = classe; if (txt) e.textContent = txt; if (tag === "button") e.type = "button"; return e; };
+    const capa = (id) => `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
+    const relog = (t) => { const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = String(t % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+    const data = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+    const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+    let eps = window.EPISODIOS.slice().sort((a, b) => b.n - a.n), atualE = eps[0], tocando = false;
+
+    const tela = el("div", "ep-tela"), texto = el("div", "ep-texto"), caps = el("div", "caixa ep-caps"), outros = el("div", "ep-lista");
+    const principal = el("div", "ep-principal"); principal.append(tela, caps, texto);
+    ep.replaceChildren(principal, el("h3", "ep-rotulo", "All episodes"), outros);
+
+    const tocar = (seg = 0) => {
+      tocando = true;
+      const f = el("iframe"); // el video de YouTube solo se carga cuando la persona da play
+      f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(atualE.id)}?autoplay=1&rel=0&playsinline=1&start=${seg}`;
+      f.title = atualE.titulo; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true; f.referrerPolicy = "strict-origin-when-cross-origin";
+      tela.replaceChildren(f);
+    };
+    const mostrarEp = () => {
+      tocando = false;
+      const b = el("button", "ep-capa"), i = el("img"), p = el("span", "ep-play");
+      b.setAttribute("aria-label", `Play episode ${atualE.n}: ${atualE.titulo}`);
+      i.src = capa(atualE.id); i.alt = ""; i.width = 1280; i.height = 720; p.innerHTML = PLAY;
+      b.append(i, p); b.addEventListener("click", () => tocar()); tela.replaceChildren(b);
+
+      const meta = [`Episode ${atualE.n}`, data(atualE.data), atualE.duracao].filter(Boolean).join(" · ");
+      texto.replaceChildren(el("span", "ep-meta", meta), el("h3", "", atualE.titulo), ...atualE.resumo.map((r) => el("p", "", r)));
+      if (atualE.convidado) texto.append(el("p", "ep-convidado", "Guest: " + atualE.convidado));
+
+      const ol = el("ol");
+      atualE.capitulos.forEach(([seg, nome]) => {
+        const li = el("li"), c = el("button"); c.append(el("b", "", relog(seg)), el("span", "", nome));
+        c.addEventListener("click", () => {
+          tocar(seg); ol.querySelectorAll(".ativo").forEach((x) => x.classList.remove("ativo")); c.classList.add("ativo");
+          if (tela.getBoundingClientRect().top < 90) tela.scrollIntoView({ block: "center", behavior: reduzir ? "auto" : "smooth" });
+        });
+        li.append(c); ol.append(li);
+      });
+      caps.hidden = !atualE.capitulos.length;
+      caps.replaceChildren(el("h3", "", "Jump to a chapter"), ol);
+      [...outros.children].forEach((c) => { const on = c.dataset.id === atualE.id; c.classList.toggle("ativo", on); c.setAttribute("aria-pressed", on); });
+    };
+    const listar = () => outros.replaceChildren(...eps.map((e) => {
+      const c = el("button", "ep-item"), q = el("span", "ep-mini"), i = el("img"); c.dataset.id = e.id;
+      i.src = `https://i.ytimg.com/vi/${e.id}/mqdefault.jpg`; i.alt = ""; i.loading = "lazy"; i.width = 320; i.height = 180;
+      q.append(i); if (e.duracao) q.append(el("em", "", e.duracao));
+      c.append(q, el("span", "ep-meta", `Episode ${e.n}`), el("strong", "", e.titulo));
+      c.addEventListener("click", () => { atualE = e; mostrarEp(); tela.scrollIntoView({ block: "center", behavior: reduzir ? "auto" : "smooth" }); });
+      return c;
+    }));
+    const pedido = location.hash.match(/^#ep-(\d+)$/), alvoE = pedido && eps.find((e) => e.n === +pedido[1]);
+    if (alvoE) atualE = alvoE;
+    listar(); mostrarEp();
+    if (alvoE) document.getElementById("episodes").scrollIntoView();
+
+    // En Vercel se piden los episodios nuevos al canal; en otros servidores queda la lista de episodios.js
+    if (S.podcast && S.podcast.api && !/^(localhost|127\.|.*\.github\.io$)/.test(location.hostname)) {
+      fetch(S.podcast.api).then((r) => (r.ok ? r.json() : [])).then((novos) => {
+        if (!Array.isArray(novos) || !novos.length) return;
+        const porN = new Map(eps.map((e) => [e.n, e]));
+        novos.forEach((e) => { const v = porN.get(e.n); porN.set(e.n, v ? { ...v, ...e, duracao: e.duracao || (v.id === e.id ? v.duracao : "") } : e); });
+        const eraUltimo = atualE === eps[0] && !alvoE;
+        eps = [...porN.values()].sort((a, b) => b.n - a.n);
+        atualE = eraUltimo && !tocando ? eps[0] : eps.find((e) => e.n === atualE.n);
+        listar(); if (!tocando) mostrarEp(); else [...outros.children].forEach((c) => c.classList.toggle("ativo", c.dataset.id === atualE.id));
+      }).catch(() => {});
+    }
   }
 
   /*  ── WhatsApp ───────────────────────────────────────────────────────────  */
   if (whats && S.whatsapp) {
     const num = String(S.whatsapp.numero || "").replace(/\D/g, "");
-    whats.href = `https://wa.me/${num}?text=${encodeURIComponent(S.whatsapp.mensagem || "")}`;
+    document.querySelectorAll(".whats, [data-whats]").forEach((a) => (a.href = `https://wa.me/${num}?text=${encodeURIComponent(S.whatsapp.mensagem || "")}`));
   }
 
   /*  ── Formulario → correo electrónico ────────────────────────────────────────────────  */
@@ -1118,7 +1263,7 @@
       const dados = Object.fromEntries(new FormData(form));
       delete dados._honey;
       if (!dados.fit_assessment) delete dados.fit_assessment;
-      const assunto = S.contato.assunto || `New contact from the ${S.nome || ""} website`;
+      const assunto = form.dataset.assunto || S.contato.assunto || `New contact from the ${S.nome || ""} website`;
       let url, corpo;
       if (S.contato.web3formsChave) {
         url = "https://api.web3forms.com/submit";
@@ -1142,7 +1287,7 @@
         avisar("Thank you! We received your message and will be in touch soon.", "ok");
       } catch (e) {
         console.warn("Form submission failed:", e);
-        avisar("We couldn't send it right now. Please reach us on WhatsApp or call 321-418-0000.", "falha");
+        avisar("We couldn't send it right now. Please reach us on WhatsApp or call 000-000-0000.", "falha");
       } finally {
         botao.disabled = false;
       }
