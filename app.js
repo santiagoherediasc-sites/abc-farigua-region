@@ -464,14 +464,21 @@
   };
 
   /*  ── Revelar al entrar en pantalla ─────────────────────────────────────  */
-  const io = new IntersectionObserver((es) => es.forEach((e) => {
-    if (!e.isIntersecting) return;
-    const el = e.target;
+  // La entrada arranca cuando el elemento ya se asoma (12% de la pantalla), para que se vea completa
+  const mostrar = (el) => {
+    if (el.classList.contains("visto")) return;
     el.classList.add("visto");
     el.querySelectorAll("[data-contar]").forEach(contar);
-    setTimeout(() => { if (el.classList.contains("surgir")) el.classList.add("feito"); (el.classList.contains("marco") ? el.firstElementChild : el).classList.remove("cerca"); }, 1000);
+    setTimeout(() => { if (el.classList.contains("surgir")) el.classList.add("feito"); (el.classList.contains("marco") ? el.firstElementChild : el).classList.remove("cerca"); }, 1700);
     io.unobserve(el);
-  }), { threshold: 0, rootMargin: "0px 0px 8% 0px" });
+  };
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) mostrar(e.target); }), { threshold: 0, rootMargin: "0px 0px -12% 0px" });
+  // Al final de la página no queda más scroll: lo que siga asomado abajo entra igual
+  const alFondo = () => {
+    if (scrollY + innerHeight < document.documentElement.scrollHeight - 60) return;
+    document.querySelectorAll(".surgir:not(.visto), .titulo:not(.visto), .etiqueta:not(.visto), .marco:not(.visto)").forEach((el) => { if (el.getBoundingClientRect().top < innerHeight + 60) mostrar(el); });
+  };
+  addEventListener("scroll", alFondo, { passive: true }); addEventListener("load", alFondo);
   // Un poco antes de entrar, el navegador ya lo deja dibujado en su propia capa
   const ioCerca = new IntersectionObserver((es) => es.forEach((e) => {
     if (!e.isIntersecting) return;
@@ -621,13 +628,13 @@
       [...pontos.children].forEach((p, k) => p.classList.toggle("ativo", k === atualV));
     };
     /*  Pasa solo a la siguiente tarjeta cada 4 segundos. Nunca reproduce: eso lo decide la persona con el play.
-        Espera mientras hay un video empezado, la sección no se ve o alguien está usando el carrusel. */
+        Solo espera mientras un video suena, la sección no se ve, hay un arrastre en curso o alguien lo maneja con el teclado. */
     const PAUSA = 4000;
-    let relogio, retido = false, vVisivel = false;
-    const armar = () => {
+    let relogio, retido = false, vVisivel = false, tecla = -1e9;
+    const armar = (espera) => {
       clearTimeout(relogio);
       if (reduzir || retido || !vVisivel || document.hidden) return;
-      relogio = setTimeout(() => { if (x0 !== null || document.querySelector(".videos :focus-visible")) return armar(); ir(atualV + 1); }, PAUSA);
+      relogio = setTimeout(() => { if (x0 !== null || performance.now() - tecla < 8000) return armar(); ir(atualV + 1); }, espera > 0 ? espera : PAUSA);
     };
     const ir = (k) => { atualV = (k + N) % N; retido = false; pausarTodos(null); posicionar(); armar(); };
     document.querySelectorAll(".videos-seta").forEach((b) => b.addEventListener("click", () => ir(atualV + +b.dataset.dir)));
@@ -636,29 +643,30 @@
       const alternar = () => { if (v.paused) { pausarTodos(c); v.play().catch(() => {}); } else v.pause(); };
       c.addEventListener("click", (ev) => { if (arrastou) return; if (!c.classList.contains("centro")) return ir(k); alternar(); });
       v.addEventListener("play", () => { c.classList.add("tocando", "iniciado"); retido = true; clearTimeout(relogio); });
-      v.addEventListener("pause", () => c.classList.remove("tocando"));
+      v.addEventListener("pause", () => { c.classList.remove("tocando"); retido = cards.some((o) => !o.querySelector("video").paused); armar(); });
       v.addEventListener("ended", () => { c.classList.remove("tocando", "iniciado"); v.currentTime = 0; barraV.style.setProperty("--t", "0%"); ir(k + 1); });
       v.addEventListener("timeupdate", () => barraV.style.setProperty("--t", (v.currentTime / (v.duration || 1) * 100).toFixed(2) + "%"));
     });
     // Deslizar con el dedo o el mouse
     let x0 = null, arrastou = false;
     vPalco.addEventListener("pointerdown", (e) => { x0 = e.clientX; arrastou = false; });
-    vPalco.addEventListener("pointermove", (e) => { armar(); // si está moviendo el cursor encima, se le da tiempo
-       if (x0 !== null && Math.abs(e.clientX - x0) > 12) arrastou = true; });
+    vPalco.addEventListener("pointermove", (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 12) arrastou = true; });
     addEventListener("pointerup", (e) => {
       if (x0 === null) return;
       const dx = e.clientX - x0; x0 = null;
       if (Math.abs(dx) > 50) ir(atualV + (dx < 0 ? 1 : -1));
       setTimeout(() => (arrastou = false), 0);
     });
+    addEventListener("pointercancel", () => { x0 = null; arrastou = false; }); // en celular, bajar la página con el dedo encima termina así
+    vPalco.closest(".videos").addEventListener("keydown", () => (tecla = performance.now()));
     vPalco.addEventListener("keydown", (e) => {
       if (e.key === "ArrowRight") ir(atualV + 1);
       if (e.key === "ArrowLeft") ir(atualV - 1);
       if (e.key === " " || e.key === "Enter") { e.preventDefault(); cards[atualV].click(); }
     });
     // Si la sección sale de pantalla, el video se pausa
-    new IntersectionObserver(([e]) => { vVisivel = e.isIntersecting; if (!vVisivel) pausarTodos(null); armar(); }, { threshold: 0.15 }).observe(vPalco);
-    document.addEventListener("visibilitychange", armar);
+    new IntersectionObserver(([e]) => { vVisivel = e.isIntersecting; if (!vVisivel) pausarTodos(null); armar(1800); }, { threshold: 0.15 }).observe(vPalco);
+    document.addEventListener("visibilitychange", () => armar());
     posicionar();
   }
 

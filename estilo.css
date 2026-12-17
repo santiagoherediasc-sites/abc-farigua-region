@@ -344,7 +344,9 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
   line-height: 1.08; letter-spacing: -.025em; margin: 0 0 .5em; color: #fff; }
 .titulo b { font-weight: 700; }
 /* El título entra entero: con una máscara por palabra se veían letras cortadas al bajar */
-.titulo { opacity: 0; transform: translateY(16px); transition: opacity .55s ease-out, transform .7s var(--ease); }
+:root { --sube: 48px; --entra: opacity .8s ease-out, transform 1s cubic-bezier(.22, .8, .25, 1); }
+@media (max-width: 900px) { :root { --sube: 32px; } }
+.titulo { opacity: 0; transform: translateY(var(--sube)); transition: var(--entra); }
 .titulo.visto { opacity: 1; transform: none; }
 .palavra { display: inline-block; vertical-align: bottom; padding: 0 .02em; }
 .palavra > span { display: inline-block; padding-bottom: .16em; margin-bottom: -.16em; } /* aire para las colas de g, p, y en el degradado */
@@ -353,8 +355,9 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
 .lead { font-size: clamp(17px, 1.3vw, 20px); line-height: 1.65; color: var(--texto-suave); max-width: 620px; }
 
 /* Aparición en cascada */
-.surgir { opacity: 0; transform: translateY(16px); transition: opacity .55s ease-out, transform .7s var(--ease), border-color .4s, background .4s;
-  transition-delay: calc(min(var(--i, 0), 3) * 50ms); }
+.surgir { opacity: 0; transform: translateY(var(--sube)); transition: var(--entra), border-color .4s, background .4s;
+  transition-delay: calc(min(var(--i, 0), 5) * 110ms); }
+.caixa.surgir:not(.visto) { transform: translateY(var(--sube)) scale(.96); }
 .surgir.visto { opacity: 1; transform: none; }
 .surgir.feito { transition-delay: 0s; }
 /* app.js la pone poco antes de que el elemento entre en pantalla: así ya está dibujado cuando empieza a moverse */
@@ -367,7 +370,8 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
 .caixa h3 { font-family: "Montserrat", var(--fonte-texto); font-weight: 600; font-stretch: normal; font-size: clamp(18px, 1.35vw, 21px);
   letter-spacing: -.005em; line-height: 1.28; margin: 0 0 .55em; color: #fff; }
 .caixa p { font-size: 15px; line-height: 1.6; margin: 0; }
-.luz { transition: transform .6s var(--ease), border-color .4s, opacity .55s ease-out; }
+/* .feito = ya entró: antes de eso manda la transición de .surgir, con su cascada */
+.luz:not(.surgir), .luz.feito { transition: transform .6s var(--ease), border-color .4s, opacity .55s ease-out; }
 .luz::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .4s;
   background: radial-gradient(440px circle at var(--mx, 50%) var(--my, 0%), rgb(32 197 232 / .15), transparent 45%); }
 .luz::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0; transition: opacity .4s;
@@ -455,9 +459,9 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
 .marco::before { content: ""; position: absolute; left: 50%; top: 34px; z-index: 2; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
   background: #0A1634; border: 3px solid var(--fundo); box-shadow: 0 0 0 1px rgb(255 255 255 / .18); transition: background .5s, box-shadow .5s, transform .5s var(--ease); }
 .marco.ativo::before { background: #20C5E8; transform: scale(1.25); box-shadow: 0 0 0 1px rgb(32 197 232 / .6), 0 0 22px rgb(32 197 232 / .9); }
-.marco > .caixa { grid-column: 1; margin-right: 52px; opacity: 0; transform: translateX(-18px);
-  transition: opacity .55s ease-out, transform .7s var(--ease), border-color .4s; }
-.marco:nth-child(even) > .caixa { grid-column: 2; margin: 0 0 0 52px; transform: translateX(18px); }
+.marco > .caixa { grid-column: 1; margin-right: 52px; opacity: 0; transform: translateX(-56px);
+  transition: var(--entra), border-color .4s; }
+.marco:nth-child(even) > .caixa { grid-column: 2; margin: 0 0 0 52px; transform: translateX(56px); }
 .marco.visto > .caixa { opacity: 1; transform: none; }
 .marco.ativo > .caixa { border-color: rgb(32 197 232 / .35); }
 .marco-dia { display: block; margin-bottom: 10px; font: 700 12px/1 "Montserrat", sans-serif; letter-spacing: .24em; text-transform: uppercase; color: var(--destaque); }
@@ -491,7 +495,6 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
 .faixa-citas { margin-top: clamp(64px, 8vw, 100px); overflow: hidden; padding: 26px 0; border-block: 1px solid var(--linha);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
 .faixa-trilho { display: flex; width: max-content; gap: 72px; animation: desliza 60s linear infinite; }
-.faixa-citas:hover .faixa-trilho { animation-play-state: paused; }
 .faixa-trilho p { margin: 0; white-space: nowrap; font: 300 clamp(18px, 1.6vw, 24px)/1.3 "Montserrat", sans-serif; color: #fff; }
 .faixa-trilho p span { margin-left: 14px; font: 700 11px/1 var(--fonte-texto); letter-spacing: .22em; text-transform: uppercase; color: var(--destaque); }
 @keyframes desliza { to { transform: translateX(-50%); } }
@@ -606,7 +609,7 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
   .linha-tempo::before, .linha-tempo::after { left: 9px; }
   .marco { grid-template-columns: minmax(0, 1fr); }
   .marco::before { left: 9px; top: 28px; }
-  .marco > .caixa, .marco:nth-child(even) > .caixa { grid-column: 1; margin: 0 0 0 38px; transform: translateY(16px); }
+  .marco > .caixa, .marco:nth-child(even) > .caixa { grid-column: 1; margin: 0 0 0 38px; transform: translateY(var(--sube)); }
 }
 @media (max-width: 640px) {
   .historias, .mentores, .divisoes-grade { grid-template-columns: minmax(0, 1fr); }
