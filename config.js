@@ -24,6 +24,7 @@ window.SITE = {
     total: 332,
     desktop: "assets/pelicula/abertura-desktop-v1.bin",
     mobile: "assets/pelicula/abertura-mobile-v1.bin",
+    leve: "assets/pelicula/abertura-leve-v1.bin", // 1280 px: app.js la usa en computadoras que no alcanzan con la de 1920
     capa: "assets/pelicula/poster-desktop.webp",
     capaMobile: "assets/pelicula/poster-mobile.webp",
   },

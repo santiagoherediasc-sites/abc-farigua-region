@@ -23,13 +23,14 @@
 
   /*  Fuente principal: la película comprimida, descomprimida por la tarjeta gráfica (WebCodecs).
       Solo se guardan en memoria los grupos de cuadros cercanos a la posición actual. */
-  function criarPelicula(cfg, falhar) {
-    const url = celular ? cfg.mobile : cfg.desktop;
+  function criarPelicula(cfg, falhar, leve) {
+    const url = celular ? cfg.mobile : leve ? cfg.leve : cfg.desktop;
     const grupos = [];          // cuadros comprimidos, de GOP en GOP
     const mapa = new Map();     // i → ImageBitmap listo para dibujar
     const prontos = new Set();
-    let cab, dec, conf, ocupado = false, morto = false, lugar = 0, sentido = 1, vistos = 0;
+    let cab, dec, conf, ocupado = false, morto = false, lugar = 0, sentido = 1, vistos = 0, baixado = -1;
     const GOP = 8, adiante = celular ? 1 : 2;
+    const corte = new AbortController(), tempos = []; // ms que tardó cada grupo en quedar listo
 
     const morrer = (e) => {
       if (morto) return;
@@ -42,6 +43,7 @@
       const g = Math.floor(lugar / GOP), L = [g, g + sentido];
       if (adiante > 1) L.push(g + 2 * sentido);
       L.push(g - sentido);
+      if (baixado >= 0 && g > baixado) L.push(baixado); // se adelantó a la descarga: se muestra lo último que haya llegado
       return L;
     };
     const limpar = () => {
@@ -51,6 +53,7 @@
         prontos.delete(g);
       }
     };
+    const vaciar = () => { for (const b of mapa.values()) b.close(); mapa.clear(); prontos.clear(); };
     const abrir = () => {
       dec = new VideoDecoder({ output: (vf) => receber(vf), error: morrer });
       dec.configure(conf);
@@ -62,6 +65,7 @@
       const g = desejados().find((x) => grupos[x] && grupos[x].completo && !prontos.has(x));
       if (g === undefined) return;
       ocupado = true;
+      const inicio = performance.now();
       const espera = [];
       receber = (vf) => {
         const i = Math.round(vf.timestamp / 40000);
@@ -78,16 +82,17 @@
         await dec.flush();
         await Promise.all(espera);
         prontos.add(g);
+        tempos.push(performance.now() - inicio); if (tempos.length > 5) tempos.shift();
       } catch (e) { morrer(e); }
       clearTimeout(guardia);
       ocupado = false;
-      if (morto) return;
+      if (morto) return vaciar();
       limpar();
       trabalhar();
     }
 
     (async () => {
-      const r = await fetch(url);
+      const r = await fetch(url, { signal: corte.signal });
       if (!r.ok || !r.body) throw new Error("HTTP " + r.status);
       const leitor = r.body.getReader();
       let pedacos = [], junto = 0;
@@ -110,11 +115,13 @@
       cab = JSON.parse(new TextDecoder().decode(await ler(new DataView(n.buffer).getUint32(0))));
       conf = { codec: cab.codec, codedWidth: cab.w, codedHeight: cab.h, description: Uint8Array.from(atob(cab.desc), (c) => c.charCodeAt(0)) };
       if (!(await VideoDecoder.isConfigSupported(conf)).supported) throw new Error("códec no admitido");
+      if (morto) return;
       abrir();
       for (let k = 0; k < cab.q.length && !morto; k++) {
         const [i, tam, chave] = cab.q[k], g = Math.floor(k / GOP);
         (grupos[g] = grupos[g] || []).push({ i, k: chave, d: await ler(tam) });
-        if ((k + 1) % GOP === 0 || k === cab.q.length - 1) { grupos[g].completo = true; trabalhar(); }
+        if (morto) return void leitor.cancel().catch(() => {});
+        if ((k + 1) % GOP === 0 || k === cab.q.length - 1) { grupos[g].completo = true; baixado = g; trabalhar(); }
       }
     })().catch(morrer);
 
@@ -122,6 +129,9 @@
       total: cfg.total,
       pegar: (i) => mapa.get(i),
       pedir(i, dir) { lugar = i; if (dir) sentido = dir; trabalhar(); },
+      // Mediana por grupo de 8 cuadros; el primero no cuenta porque incluye encender el decodificador
+      demora: () => (tempos.length < 3 ? 0 : [...tempos].sort((a, b) => a - b)[tempos.length >> 1]),
+      fechar() { if (morto) return; morto = true; corte.abort(); try { dec && dec.state !== "closed" && dec.close(); } catch {} if (!ocupado) vaciar(); },
     };
   }
 
@@ -159,7 +169,7 @@
     const momentos = [...cine.querySelectorAll(".momento")].map((el) => ({
       el, de: parseFloat(el.dataset.de || 0), ate: parseFloat(el.dataset.ate || 1), anel: el.querySelector(".anel"), ativo: el.classList.contains("ativo"),
     }));
-    let alvo = 0, atual = 0, alvoX = 0, atualX = 0;   // 0…1: película y tramo final
+    let atual = 0, atualX = 0;   // 0…1: película y tramo final
     let desenhado = null;
 
     // Primer cuadro: se ve de inmediato, mientras llega la película
@@ -170,6 +180,34 @@
     let fonte = reduzir && S.pelicula ? { total: 1, pegar: () => null, pedir() {} }
       : temCodec ? criarPelicula(S.pelicula, () => { fonte = criarQuadros(S.frames); })
       : criarQuadros(S.frames);
+
+    /*  Modo ligero: si la computadora no alcanza a descomprimir 1080p o a pintar a tiempo, pasa sola a la película
+        de 1280 y apaga los efectos que obligan a recomponer la pantalla. Se puede forzar con ?ligero en la dirección. */
+    let proxima = null, ligero = false, menor = false;
+    const aligerar = () => {
+      if (ligero || celular || reduzir) return;
+      ligero = true;
+      document.documentElement.classList.add("ligero");
+      // Sin tarjeta gráfica, ampliar la película de 1280 cuesta más que descomprimir la de 1920: ahí solo se quitan los efectos
+      let gl = null; try { gl = document.createElement("canvas").getContext("webgl", { failIfMajorPerformanceCaveat: true }); } catch {}
+      if (!gl) return;
+      const soltar = gl.getExtension("WEBGL_lose_context"); if (soltar) soltar.loseContext();
+      if (!fonte.fechar || !S.pelicula.leve) return;
+      menor = true;
+      const nova = criarPelicula(S.pelicula, () => { if (proxima === nova) proxima = null; else if (fonte === nova) fonte = criarQuadros(S.frames); }, true);
+      if (fonte.pegar(0)) proxima = nova;
+      else { fonte.fechar(); fonte = nova; } // todavía no había bajado nada: no se descargan las dos
+    };
+    let lentos = 0, medidos = 0;
+    const vigiar = (dt, andando) => {
+      if (ligero) return;
+      if (fonte.demora && fonte.demora() > 90) return aligerar(); // menos de ~90 cuadros por segundo: en un giro rápido no alcanza
+      if (!andando || dt > 250) return;
+      medidos++; if (dt > 25) lentos++;
+      if (medidos >= 90) { if (lentos > 22) aligerar(); medidos = lentos = 0; }
+    };
+    const red = navigator.connection; // con internet lento conviene empezar ya con la de 1280, que pesa la mitad
+    if (/[?&]ligero\b/.test(location.search) || (red && (red.saveData || red.downlink < 3))) aligerar();
 
     const maisProximo = (i) => {
       for (let d = 0; d < fonte.total; d++) {
@@ -199,7 +237,9 @@
       topoCine = cine.getBoundingClientRect().top + scrollY;
       extra = (H * extraVh) / alturaVh;
       curso = H - palco.offsetHeight - extra;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Con la película de 1280 el lienzo mide lo mismo que ella; la pantalla la amplía
+      if (menor) dpr = Math.min(dpr, 1280 / Math.max(canvas.clientWidth, (canvas.clientHeight * 16) / 9));
       const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
       if (w === canvas.width && h === canvas.height) return; // la barra del navegador en el celular no obliga a redibujar
       canvas.width = w; canvas.height = h;
@@ -222,8 +262,8 @@
         return Y[i] * v * v * (1 + 2 * u) + Y[i + 1] * u * u * (3 - 2 * u) + h * u * v * (t[i] * v - t[i + 1] * u);
       };
     })();
-    const progresso = () => curva((scrollY - topoCine) / (curso || 1));
-    const progressoExtra = () => (extra ? Math.min(1, Math.max(0, (scrollY - topoCine - curso) / extra)) : 0);
+    const progresso = (y) => curva((y - topoCine) / (curso || 1));
+    const progressoExtra = (y = scrollY) => (extra ? Math.min(1, Math.max(0, (y - topoCine - curso) / extra)) : 0);
     const revelar = criarRevela();
 
 
@@ -344,22 +384,36 @@
       cine.classList.toggle("andou", p > 0.02);
     };
 
-    let antes = 0, rodando = false;
+    /*  La rueda de un mouse avanza a golpes de ~100 px con pausas entre giro y giro: con el suavizado del trackpad la
+        película frenaba y arrancaba cada vez. Con rueda se filtra dos veces, para que la velocidad no tenga escalones. */
+    let rueda = false;
+    addEventListener("wheel", (e) => {
+      const golpe = Math.abs(e.wheelDeltaY || 0);
+      if (e.deltaMode === 1) rueda = true; // Firefox, por líneas
+      else if (e.deltaY) rueda = golpe >= 120 && golpe % 120 === 0 && Math.abs(e.deltaY) >= 40 && golpe !== Math.abs(e.deltaY) * 3;
+    }, { passive: true });
+
+    let antes = 0, rodando = false, yMeio = 0, ySuave = 0; // posición del scroll ya suavizada; de ella salen la película y el tramo final
     const quadro = (t) => {
       if (!rodando) return;
       // Suavizado según el tiempo real: se siente igual a 60, 120 o 30 imágenes por segundo
-      const dt = Math.min(64, t - antes || 16.7); antes = t;
-      const k = 1 - Math.exp(-dt / 110);
-      alvo = progresso();
-      const dif = alvo - atual;
-      atual = Math.abs(dif) < 0.0002 ? alvo : atual + dif * k;
+      const real = t - antes || 16.7, dt = Math.min(64, real); antes = t;
+      const k = 1 - Math.exp(-dt / (rueda ? 150 : 110));
+      yMeio = rueda ? yMeio + (scrollY - yMeio) * k : scrollY;
+      const dif = yMeio - ySuave;
+      ySuave = Math.abs(scrollY - ySuave) < 0.5 ? scrollY : ySuave + dif * k;
+      atual = progresso(ySuave);
       const i = Math.round(atual * (fonte.total - 1));
+      vigiar(real, Math.abs(dif) > 2);
+      if (proxima) { // la ligera toma el relevo cuando ya tiene el cuadro de este momento
+        proxima.pedir(i, Math.sign(dif));
+        if (proxima.pegar(i)) { const vieja = fonte; fonte = proxima; proxima = null; vieja.fechar && vieja.fechar(); ajustar(); }
+      }
       fonte.pedir(i, Math.sign(dif));
       const q = maisProximo(i);
       if (q && q !== desenhado) desenhar(q);
       if (revelar) {
-        alvoX = progressoExtra();
-        atualX = Math.abs(alvoX - atualX) < 0.0004 ? alvoX : atualX + (alvoX - atualX) * k;
+        atualX = progressoExtra(ySuave);
         revelar(atualX, atual > 0.9);
         cine.classList.toggle("revelando", atualX > 0.004);
       }

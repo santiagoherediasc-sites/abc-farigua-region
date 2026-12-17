@@ -50,6 +50,8 @@ body::after {
   animation: grao 1s steps(4) infinite;
 }
 html:not(.en-apertura) body::after { animation: none; } /* fuera de la película el grano queda quieto: moverlo obligaba a recomponer toda la pantalla */
+html.ligero body::after { display: none; } /* modo ligero (app.js): computadoras con poca gráfica */
+html.ligero :is(.cine .painel, .topo) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 @keyframes grao { 25% { transform: translate3d(-53px, 37px, 0); } 50% { transform: translate3d(41px, -55px, 0); } 75% { transform: translate3d(-38px, -21px, 0); } }
 
 img { max-width: 100%; display: block; }

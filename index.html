@@ -16,14 +16,21 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Montserrat:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
 <link as="image" href="assets/pelicula/poster-desktop.webp" media="(min-width: 761px)" rel="preload"/>
 <link as="image" href="assets/pelicula/poster-mobile.webp" media="(max-width: 760px)" rel="preload"/>
-<link href="estilo.css?v=20261217n" rel="stylesheet"/>
+<link href="estilo.css?v=20261217o" rel="stylesheet"/>
 <script>
   /* Al recargar, abrir siempre en el inicio (sin restaurar la posición anterior ni saltar a un #ancla) */
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
-  window.scrollTo(0, 0);
-  addEventListener("pageshow", () => window.scrollTo(0, 0));
-  addEventListener("load", () => window.scrollTo(0, 0));
+  (() => {
+    // Si la persona ya empezó a bajar mientras la página cargaba, no se la devuelve arriba
+    let tocado = false;
+    const inicio = () => { if (!tocado) window.scrollTo({ top: 0, left: 0, behavior: "instant" }); };
+    for (const t of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(t, () => (tocado = true), { passive: true, capture: true });
+    addEventListener("pagehide", () => (tocado = false));
+    addEventListener("pageshow", inicio);
+    addEventListener("load", inicio);
+    inicio();
+  })();
 </script>
 </head>
 <body>
@@ -535,7 +542,7 @@ Watch the video
 <div class="rodape-base conteudo"><span>© <span data-ano=""></span> ABC Farigua Region. All rights reserved.</span><a href="#inicio">Back to top ↑</a></div>
 </footer>
 
-<script src="config.js?v=20261217n"></script>
-<script src="app.js?v=20261217n"></script>
+<script src="config.js?v=20261217o"></script>
+<script src="app.js?v=20261217o"></script>
 </body>
 </html>
