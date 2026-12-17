@@ -403,14 +403,9 @@
 
   /*  ── Topo, revelar y año ────────────────────────────────────────────────  */
   const topo = document.querySelector(".topo");
-  const whats = document.querySelector(".whats");
-  let formNaTela = false; // el botón flotante se retrae para no cubrir el "Enviar"
   const aoRolar = () => {
     topo && topo.classList.toggle("rolou", scrollY > 40);
-    whats && whats.classList.toggle("visivel", scrollY > innerHeight * 0.6 && !formNaTela);
   };
-  const formEl = document.querySelector(".form");
-  if (formEl) new IntersectionObserver(([e]) => { formNaTela = e.isIntersecting; aoRolar(); }).observe(formEl);
   addEventListener("scroll", aoRolar, { passive: true });
   aoRolar();
 
@@ -1244,12 +1239,6 @@
     }
   }
 
-  /*  ── WhatsApp ───────────────────────────────────────────────────────────  */
-  if (whats && S.whatsapp) {
-    const num = String(S.whatsapp.numero || "").replace(/\D/g, "");
-    document.querySelectorAll(".whats, [data-whats]").forEach((a) => (a.href = `https://wa.me/${num}?text=${encodeURIComponent(S.whatsapp.mensagem || "")}`));
-  }
-
   /*  ── Formulario → correo electrónico ────────────────────────────────────────────────  */
   const form = document.querySelector(".form");
   if (form && S.contato) {
@@ -1295,7 +1284,7 @@
         avisar("Thank you! We received your message and will be in touch soon.", "ok");
       } catch (e) {
         console.warn("Form submission failed:", e);
-        avisar("We couldn't send it right now. Please reach us on WhatsApp or call 000-000-0000.", "falha");
+        avisar("We couldn't send it right now. Please write to johan@abcfariguadivision.com or call 000-000-0000.", "falha");
       } finally {
         botao.disabled = false;
       }

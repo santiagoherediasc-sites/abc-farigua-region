@@ -184,19 +184,6 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 .botao:hover { transform: translateY(-2px); filter: brightness(1.08); }
 .botao[disabled] { opacity: .6; cursor: progress; }
 
-/*  ── WhatsApp flotante ──────────────────────────────────────────────────  */
-.whats {
-  position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 60;
-  width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
-  background: #25d366; color: #fff; box-shadow: 0 10px 30px rgb(0 0 0 / .35);
-  transform: scale(0); transition: transform .5s var(--ease);
-}
-.whats.visivel { transform: scale(1); }
-.whats:hover { transform: scale(1.07); }
-.whats svg { width: 30px; height: 30px; }
-.whats::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #25d366; animation: pulso 2.6s ease-out infinite; }
-@keyframes pulso { from { transform: scale(1); opacity: .7; } to { transform: scale(1.6); opacity: 0; } }
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .revelar, .momento:first-of-type { opacity: 1; transform: none; filter: none; }

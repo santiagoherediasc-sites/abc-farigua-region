@@ -1,11 +1,6 @@
 window.SITE = {
   nome: "ABC Farigua Region",
 
-  whatsapp: {
-    numero: "10000000000", // EJEMPLO: poner aquí el número real, solo dígitos y con código de país
-    mensagem: "Hi! I'd like to learn more about joining ABC Farigua Region.",
-  },
-
   contato: {
     email: "johan@abcfariguadivision.com",
     // Optional: Web3Forms access key (https://web3forms.com). If empty, FormSubmit is used.
