@@ -464,6 +464,15 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
 .marco:nth-child(even) > .caixa { grid-column: 2; margin: 0 0 0 52px; transform: translateX(56px); }
 .marco.visto > .caixa { opacity: 1; transform: none; }
 .marco.ativo > .caixa { border-color: rgb(32 197 232 / .35); }
+.marco > .caixa { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(14px, 1.6vw, 22px); align-items: start; }
+.marco .icone { margin: 0; transition: background .35s, box-shadow .35s; }
+/* Al pasar el mouse la tarjeta crece para leerla mejor (.feito = ya terminó de entrar) */
+@media (hover: hover) {
+  .marco.feito > .caixa { transition: transform .45s var(--ease), border-color .35s, box-shadow .35s; }
+  .marco.visto:hover { z-index: 3; }
+  .marco.visto > .caixa:hover { transform: scale(1.08); border-color: rgb(32 197 232 / .7); box-shadow: 0 18px 50px rgb(0 0 0 / .55), 0 0 34px rgb(32 197 232 / .18); }
+  .marco > .caixa:hover .icone { background: rgb(32 197 232 / .28); box-shadow: 0 0 22px rgb(32 197 232 / .4); }
+}
 .marco-dia { display: block; margin-bottom: 10px; font: 700 12px/1 "Montserrat", sans-serif; letter-spacing: .24em; text-transform: uppercase; color: var(--destaque); }
 
 /* ── 05 Divisions ────────────────────────────────────────────────────────── */
@@ -610,6 +619,8 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
   .marco { grid-template-columns: minmax(0, 1fr); }
   .marco::before { left: 9px; top: 28px; }
   .marco > .caixa, .marco:nth-child(even) > .caixa { grid-column: 1; margin: 0 0 0 38px; }
+  .marco .icone { width: 42px; height: 42px; border-radius: 12px; }
+  .marco .icone svg { width: 21px; height: 21px; }
   .marco:not(.visto) > .caixa { transform: translateY(var(--sube)); } /* solo antes de entrar: si no, las pares se quedaban corridas sobre la siguiente */
 }
 @media (max-width: 640px) {

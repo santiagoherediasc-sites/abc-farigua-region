@@ -469,7 +469,7 @@
     if (el.classList.contains("visto")) return;
     el.classList.add("visto");
     el.querySelectorAll("[data-contar]").forEach(contar);
-    setTimeout(() => { if (el.classList.contains("surgir")) el.classList.add("feito"); (el.classList.contains("marco") ? el.firstElementChild : el).classList.remove("cerca"); }, 1700);
+    setTimeout(() => { if (el.matches(".surgir, .marco")) el.classList.add("feito"); (el.classList.contains("marco") ? el.firstElementChild : el).classList.remove("cerca"); }, 1700);
     io.unobserve(el);
   };
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) mostrar(e.target); }), { threshold: 0, rootMargin: "0px 0px -12% 0px" });
