@@ -88,24 +88,24 @@ ${d.credito ? `<a class="ciu-credito" href="${d.credito[1]}" target="_blank" rel
     const ficha = (d) => document.querySelector(`.escritorio[data-nome="${d.oficina}"]`);
     const seta = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
     raiz.innerHTML = `
-<div class="sede">
-<div class="sede-aura" aria-hidden="true"><img alt=""/><img alt=""/></div>
-<figure class="sede-video">
+<div class="meet">
+<div class="meet-aura" aria-hidden="true"><img alt=""/><img alt=""/></div>
+<figure class="meet-video">
 <video playsinline muted loop preload="none"></video>
-<button class="sede-toque" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l10.500-6.500z"/><path class="i-pausa" d="M7.500 5.500h3v13h-3zM13.500 5.500h3v13h-3z"/></svg><span></span></button>
-<div class="sede-barra" aria-hidden="true"><i></i></div>
+<button class="meet-toque" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l10.500-6.500z"/><path class="i-pausa" d="M7.500 5.500h3v13h-3zM13.500 5.500h3v13h-3z"/></svg><span></span></button>
+<div class="meet-barra" aria-hidden="true"><i></i></div>
 </figure>
-<div class="sede-lado">
-<div class="sede-infos">${DIVISIONES.map((d, i) => { const f = ficha(d), dir = f && f.querySelector(".escritorio-mais p"), mapa = f && f.querySelector('a[href*="google.com/maps"]'); return `<div class="sede-info" role="tabpanel" id="sede-info-${i}" aria-labelledby="sede-${i}">
-<span class="ciu-estado">${d.estado}</span><h3>${d.nome} - ${d.cidade}</h3><p class="sede-texto">${d.texto}</p>
-<dl>${d.mentor ? `<div><dt>Your mentor</dt><dd><a class="sede-mentor" href="about.html#mentors"><img alt="" src="${retrato(d.mentor)}" width="56" height="56" loading="lazy"/>${d.mentor}</a></dd></div>` : ""}${dir ? `<div><dt>Address</dt><dd>${dir.textContent.trim().replace(/, ([^,]+, [A-Z]{2} \d{5})$/, ",<br>$1")}</dd></div>` : ""}</dl>
-<div class="sede-acoes"><a class="botao" href="apply.html?office=${encodeURIComponent(d.oficina)}">Apply in ${d.cidade}</a>${mapa ? `<a class="link-seta" href="${mapa.href}" target="_blank" rel="noopener">Get directions ${seta}</a>` : ""}</div></div>`; }).join("")}</div>
-<div class="sede-tira" role="tablist" aria-label="Offices">${DIVISIONES.map((d, i) => `<button class="sede-mini" type="button" role="tab" id="sede-${i}" aria-controls="sede-info-${i}"><img alt="" src="assets/video/poster-sede-${d.foto}.webp" loading="lazy" width="720" height="1280"/><span><b>${d.nome}</b> - ${d.cidade}</span></button>`).join("")}</div>
+<div class="meet-lado">
+<div class="meet-infos">${DIVISIONES.map((d, i) => { const f = ficha(d), dir = f && f.querySelector(".escritorio-mais p"), mapa = f && f.querySelector('a[href*="google.com/maps"]'); return `<div class="meet-info" role="tabpanel" id="meet-info-${i}" aria-labelledby="meet-${i}">
+<span class="ciu-estado">${d.estado}</span><h3>${d.nome} - ${d.cidade}</h3><p class="meet-texto">${d.texto}</p>
+<dl>${d.mentor ? `<div><dt>Your mentor</dt><dd><a class="meet-mentor" href="about.html#mentors"><img alt="" src="${retrato(d.mentor)}" width="56" height="56" loading="lazy"/>${d.mentor}</a></dd></div>` : ""}${dir ? `<div><dt>Address</dt><dd>${dir.textContent.trim().replace(/, ([^,]+, [A-Z]{2} \d{5})$/, ",<br>$1")}</dd></div>` : ""}</dl>
+<div class="meet-acoes"><a class="botao" href="apply.html?office=${encodeURIComponent(d.oficina)}">Apply in ${d.cidade}</a>${mapa ? `<a class="link-seta" href="${mapa.href}" target="_blank" rel="noopener">Get directions ${seta}</a>` : ""}</div></div>`; }).join("")}</div>
+<div class="meet-tira" role="tablist" aria-label="Offices">${DIVISIONES.map((d, i) => `<button class="meet-mini" type="button" role="tab" id="meet-${i}" aria-controls="meet-info-${i}"><img alt="" src="assets/video/poster-sede-${d.foto}.webp" loading="lazy" width="720" height="1280"/><span><b>${d.nome}</b> - ${d.cidade}</span></button>`).join("")}</div>
 </div>
 </div>`;
     const $ = (q) => raiz.querySelector(q), secao = raiz.closest("section");
-    const video = $("video"), caja = $(".sede-video"), toque = $(".sede-toque"), rotulo = $(".sede-toque span"), barra = $(".sede-barra i"), tira = $(".sede-tira"), auras = [...raiz.querySelectorAll(".sede-aura img")];
-    const minis = [...raiz.querySelectorAll(".sede-mini")], infos = [...raiz.querySelectorAll(".sede-info")];
+    const video = $("video"), caja = $(".meet-video"), toque = $(".meet-toque"), rotulo = $(".meet-toque span"), barra = $(".meet-barra i"), tira = $(".meet-tira"), auras = [...raiz.querySelectorAll(".meet-aura img")];
+    const minis = [...raiz.querySelectorAll(".meet-mini")], infos = [...raiz.querySelectorAll(".meet-info")];
     const ahorro = reduzir || (navigator.connection && navigator.connection.saveData);
     let atual = -1, visivel = false, sonido = false, aura = 0;
 
