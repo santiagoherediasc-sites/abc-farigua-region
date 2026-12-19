@@ -2,6 +2,7 @@
   const S = window.SITE || {};
   const reduzir = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const celular = matchMedia("(max-width: 760px)").matches;
+  const SAFARI = !!window.CSS && CSS.supports("font", "-apple-system-body");
 
   /*  ── Logo e imágenes de las secciones: reintentar si el alojamiento falla ── */
   const reintentar = (img) => {
@@ -204,7 +205,7 @@
       if (fonte.demora && fonte.demora() > 90) return aligerar(); // menos de ~90 cuadros por segundo: en un giro rápido no alcanza
       if (!andando || dt > 250) return;
       medidos++; if (dt > 25) lentos++;
-      if (medidos >= 90) { if (lentos > 22) aligerar(); medidos = lentos = 0; }
+      if (medidos >= 90) { if (lentos > (SAFARI ? 11 : 22)) aligerar(); medidos = lentos = 0; }
     };
     const red = navigator.connection; // con internet lento conviene empezar ya con la de 1280, que pesa la mitad
     if (/[?&]ligero\b/.test(location.search) || (red && (red.saveData || red.downlink < 3))) aligerar();
@@ -239,6 +240,7 @@
       curso = H - palco.offsetHeight - extra;
       let dpr = Math.min(window.devicePixelRatio || 1, 2);
       // Con la película de 1280 el lienzo mide lo mismo que ella; la pantalla la amplía
+      if (SAFARI && !celular) dpr = Math.min(dpr, 1920 / Math.max(canvas.clientWidth, (canvas.clientHeight * 16) / 9)); // un lienzo mayor que la película solo le suma trabajo
       if (menor) dpr = Math.min(dpr, 1280 / Math.max(canvas.clientWidth, (canvas.clientHeight * 16) / 9));
       const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
       if (w === canvas.width && h === canvas.height) return; // la barra del navegador en el celular no obliga a redibujar

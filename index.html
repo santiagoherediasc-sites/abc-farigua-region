@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Montserrat:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
 <link as="image" href="assets/pelicula/poster-desktop.webp" media="(min-width: 761px)" rel="preload"/>
 <link as="image" href="assets/pelicula/poster-mobile.webp" media="(max-width: 760px)" rel="preload"/>
-<link href="estilo.css?v=20261217o" rel="stylesheet"/>
+<link href="estilo.css?v=20261218z3" rel="stylesheet"/>
 <script>
   /* Al recargar, abrir siempre en el inicio (sin restaurar la posición anterior ni saltar a un #ancla) */
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -238,21 +238,15 @@ Watch the video
 </div>
 </section>
 
-<!-- 05 DIVISIONS -->
+<!-- 05 DIVISIONS: la arma divisiones.js (los textos se editan allí) -->
 <section class="bloco" id="divisions">
 <div class="conteudo">
-<div class="cabeca">
+<div class="cabeca cabeca--centro">
 <span class="etiqueta"><b>05</b><i></i>Divisions</span>
 <h2 class="titulo" data-split>Seven divisions, <b>one region.</b></h2>
+<p class="lead surgir">Each of our offices is home to one of our divisions.</p>
 </div>
-<div class="divisoes-grade" data-stagger>
-<article class="caixa luz surgir"><h3>The Summit</h3><p>Utah, under Mount Timpanogos: hands-on tools, mentorship and a decade of experience.</p></article>
-<article class="caixa luz surgir"><h3>DTX</h3><p>Dallas-based. Hands-on training for experienced agents and newcomers alike.</p></article>
-<article class="caixa luz surgir"><h3>ETX</h3><p>Benefits and business services for the self-employed, small businesses and families.</p></article>
-<article class="caixa luz surgir"><h3>Kinetic</h3><p>Lively, self-driven people with a culture built on genuine connection.</p></article>
-<article class="caixa luz surgir"><h3>SLC Beehive</h3><p>Eighteen years of helping agents and clients get started in health insurance.</p></article>
-<article class="caixa luz surgir"><h3>Equinox Health Group</h3><p>A nationwide agency serving individuals, families and self-employed professionals.</p></article>
-</div>
+<div class="divisiones surgir" data-divisiones></div>
 </div>
 </section>
 
@@ -277,7 +271,7 @@ Watch the video
 <figure class="video-card" data-nome="Fort Worth, TX">
 <video playsinline preload="none" poster="assets/video/poster-sede-fort-worth.webp" src="assets/video/sede-fort-worth.mp4"></video>
 <button class="video-play" type="button" aria-label="Play the Fort Worth, TX agent story"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l10.5-6.5z"/><path class="i-pausa" d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z"/></svg></button>
-<figcaption class="video-info"><span class="video-tag">Agent story · 0:51</span><strong>Fort Worth, TX</strong></figcaption>
+<figcaption class="video-info"><span class="video-tag">Lions · 0:51</span><strong>Fort Worth, TX</strong></figcaption>
 <div class="video-barra" aria-hidden="true"><i></i></div>
 </figure>
 <figure class="video-card" data-nome="Frisco, TX">
@@ -295,7 +289,7 @@ Watch the video
 <figure class="video-card" data-nome="Sandy, UT">
 <video playsinline preload="none" poster="assets/video/poster-sede-sandy.webp" src="assets/video/sede-sandy.mp4"></video>
 <button class="video-play" type="button" aria-label="Play the Sandy, UT agent story"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l10.5-6.5z"/><path class="i-pausa" d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z"/></svg></button>
-<figcaption class="video-info"><span class="video-tag">The Hive · 0:43</span><strong>Sandy, UT</strong></figcaption>
+<figcaption class="video-info"><span class="video-tag">SLC Beehive · 0:43</span><strong>Sandy, UT</strong></figcaption>
 <div class="video-barra" aria-hidden="true"><i></i></div>
 </figure>
 <figure class="video-card" data-nome="Orem, UT">
@@ -307,7 +301,7 @@ Watch the video
 <figure class="video-card" data-nome="Oklahoma City, OK">
 <video playsinline preload="none" poster="assets/video/poster-sede-oklahoma-city.webp" src="assets/video/sede-oklahoma-city.mp4"></video>
 <button class="video-play" type="button" aria-label="Play the Oklahoma City, OK agent story"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l10.5-6.5z"/><path class="i-pausa" d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z"/></svg></button>
-<figcaption class="video-info"><span class="video-tag">The Wolf OKC · 0:35</span><strong>Oklahoma City, OK</strong></figcaption>
+<figcaption class="video-info"><span class="video-tag">Wolfpack · 0:35</span><strong>Oklahoma City, OK</strong></figcaption>
 <div class="video-barra" aria-hidden="true"><i></i></div>
 </figure>
 </div>
@@ -542,7 +536,8 @@ Watch the video
 <div class="rodape-base conteudo"><span>© <span data-ano=""></span> ABC Farigua Region. All rights reserved.</span><a href="#inicio">Back to top ↑</a></div>
 </footer>
 
-<script src="config.js?v=20261217o"></script>
-<script src="app.js?v=20261217o"></script>
+<script src="config.js?v=20261218z3"></script>
+<script src="divisiones.js?v=20261218z3"></script>
+<script src="app.js?v=20261218z3"></script>
 </body>
 </html>
