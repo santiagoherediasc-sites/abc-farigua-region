@@ -457,6 +457,19 @@
     mover();
   }
 
+  /*  ── Fondo con parallax (90 days): la foto sube un 19 % de la pantalla mientras pasa toda la sección ── */
+  if (!reduzir) document.querySelectorAll("[data-fondo]").forEach((f) => {
+    const img = f.querySelector("img"); let vivo = false, pos = -1;
+    const ciclo = () => {
+      if (!vivo) return;
+      const r = f.getBoundingClientRect(), p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height)));
+      pos = pos < 0 ? p : pos + (p - pos) * .16; // suavizado: con rueda de mouse no avanza a golpes
+      img.style.transform = `translate3d(0, ${(-pos * innerHeight * .19).toFixed(1)}px, 0) scale(${(1.1 - pos * .1).toFixed(4)})`;
+      requestAnimationFrame(ciclo);
+    };
+    new IntersectionObserver(([e]) => { const v = e.isIntersecting; if (v && !vivo) { vivo = true; pos = -1; requestAnimationFrame(ciclo); } vivo = v; }).observe(f);
+  });
+
   /*  ── Topo, revelar y año ────────────────────────────────────────────────  */
   const topo = document.querySelector(".topo");
   const aoRolar = () => {

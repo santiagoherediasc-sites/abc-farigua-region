@@ -1190,6 +1190,14 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
 }
 @media (prefers-reduced-motion: reduce) { .meet *, .meet-info { transition: none !important; } }
 
+/*  ════════ Your first 90 days: foto de fondo con parallax (app.js, data-fondo) ════════
+    La foto se queda en pantalla y sube despacio mientras las tarjetas pasan por delante. */
+#path { background: none; }
+.fondo-fijo { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.fondo-fijo > div { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+.fondo-fijo img { display: block; width: 100%; max-width: none; height: 124vh; object-fit: cover; object-position: 50% 50%; will-change: transform; }
+.fondo-fijo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #05060A 0, rgb(5 6 10 / .62) 260px, rgb(5 6 10 / .42) 45%, rgb(5 6 10 / .62) calc(100% - 320px), #05060A 100%); }
+
 /*  ════════ Safari (Mac y iPhone) ════════
     La capa de grano a pantalla completa y los desenfoques trababan la apertura: medido 5 veces con su motor, de 4,5 % a ~1 % de cuadros perdidos. */
 @supports (font: -apple-system-body) {
