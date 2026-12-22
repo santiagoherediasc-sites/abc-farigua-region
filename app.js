@@ -1203,65 +1203,122 @@
     item.classList.toggle("aberto", abrir); q.setAttribute("aria-expanded", abrir);
   }));
 
-  /*  ── Test "Are you a good fit?" (mismas preguntas y puntaje) ───────────  */
-  const palco = document.getElementById("quiz-palco");
-  if (palco) {
+  /*  ── Envío de formularios al correo de config.js (FormSubmit, o Web3Forms si hay clave) ── */
+  const validar = (form) => {
+    let primeiro = null;
+    form.querySelectorAll("[required]").forEach((c) => {
+      const v = c.value.trim();
+      const ok = c.type === "email" ? /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) : c.type === "tel" ? v.replace(/\D/g, "").length >= 10 : v.length > 1;
+      c.closest(".campo").classList.toggle("erro", !ok); c.setAttribute("aria-invalid", !ok);
+      if (!ok && !primeiro) primeiro = c;
+    });
+    if (primeiro) primeiro.focus();
+    return !primeiro;
+  };
+  const enviarCorreo = async (dados, assunto) => {
+    let url, corpo;
+    if (S.contato.web3formsChave) {
+      url = "https://api.web3forms.com/submit";
+      corpo = { access_key: S.contato.web3formsChave, subject: assunto, from_name: S.nome, ...dados };
+    } else {
+      url = `https://formsubmit.co/ajax/${encodeURIComponent(S.contato.email)}`;
+      corpo = { _subject: assunto, _template: "table", _captcha: "false", ...dados };
+    }
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(corpo) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.success === false || j.success === "false") throw new Error(j.message || r.status);
+  };
+
+  /*  ── Apply: 1) datos de la persona  2) cuatro preguntas  3) resultado. Todo en el mismo recuadro.
+      La solicitud se envía al terminar las preguntas, con el resultado del test. Si es "perfect fit",
+      la persona ve las felicitaciones y api/confirmacion le manda un correo automático. ── */
+  const aplicar = document.getElementById("aplicar"), palco = document.getElementById("quiz-palco");
+  if (aplicar && palco && S.contato) {
     const perguntas = [
       { q: "Which would you choose?", o: [["An income with no limit that grows with my results", 2], ["A fixed paycheck that stays the same no matter how hard I work", 0], ["I'd like to learn more about how commission works", 1]] },
       { q: "How much would you like to earn per month in commissions?", o: [["$4,000 – $7,000", 2], ["$7,000 – $10,000", 2], ["$10,000+", 2]] },
       { q: "How do you handle hearing “No” in sales?", o: [["It motivates me to find the next “Yes”", 2], ["It's part of the job, I move on quickly", 1], ["I'm still learning to handle it", 1]] },
       { q: "What's your ideal work environment?", o: [["Working from the office daily with a high-energy team", 2], ["A mix of office and field work with face-to-face interactions", 2], ["100% remote work from home", -10]] },
     ];
+    const TOTAL = perguntas.length + 1; // datos + preguntas
     const passoTxt = document.getElementById("quiz-passo"), pctTxt = document.getElementById("quiz-pct"), barraQ = document.getElementById("quiz-barra");
-    const anexo = document.getElementById("quiz-anexo"), campo = document.querySelector("input[name=fit_assessment]");
-    let i = 0, pontos = 0, respostas = [];
+    const status = aplicar.querySelector(".form-status");
+    let i = 0, pontos = 0, respostas = [], dados = null;
+    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const icone = (d) => `<span class="icone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span>`;
     const trocar = (html) => {
-      const velha = palco.querySelector(".quiz-tela");
+      palco.querySelectorAll(".quiz-tela:not(.sai)").forEach((velha) => { // también la pantalla de "Sending…", aunque dure poco
+        if (reduzir) return velha.remove();
+        velha.classList.add("sai"); setTimeout(() => velha.remove(), 340);
+      });
       const nova = document.createElement("div"); nova.className = "quiz-tela"; nova.innerHTML = html;
-      if (velha && !reduzir) { velha.classList.add("sai"); setTimeout(() => velha.remove(), 340); } else if (velha) velha.remove();
       palco.append(nova);
       return nova;
     };
-    const progresso = () => {
-      const p = Math.round((i / perguntas.length) * 100);
-      passoTxt.textContent = i < perguntas.length ? `Question ${i + 1} of ${perguntas.length}` : "Assessment complete";
-      pctTxt.textContent = `${p}% completed`; barraQ.style.setProperty("--p", p + "%");
+    const passo = (n, txt) => { // n: pasos ya hechos
+      passoTxt.textContent = txt || `Step ${n + 1} of ${TOTAL}`;
+      const p = Math.round((n / TOTAL) * 100); pctTxt.textContent = `${p}% completed`; barraQ.style.setProperty("--p", p + "%");
     };
+    passo(0);
+    aplicar.querySelectorAll("[required]").forEach((c) => c.addEventListener("input", () => c.closest(".campo").classList.remove("erro")));
+
+    // Paso 1: datos
+    aplicar.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (aplicar.elements._honey.value) return; // robot
+      if (!validar(aplicar)) { status.textContent = "Please fill in all the fields."; status.className = "form-status campo--inteiro falha"; return; }
+      dados = Object.fromEntries(new FormData(aplicar)); delete dados._honey;
+      Object.keys(dados).forEach((k) => (dados[k] = dados[k].trim()));
+      mostrar();
+      palco.closest(".quiz").scrollIntoView({ block: "nearest", behavior: reduzir ? "auto" : "smooth" });
+    });
+
+    // Paso 2: preguntas
     const mostrar = () => {
-      progresso();
+      passo(i + 1, `Question ${i + 1} of ${perguntas.length} · Step ${i + 2} of ${TOTAL}`);
       const P = perguntas[i];
       const tela = trocar(`<h3>${P.q}</h3><div class="quiz-opcoes">${P.o.map((o, k) => `<button class="quiz-op" type="button" data-k="${k}"><b>${"ABC"[k]}</b>${o[0]}</button>`).join("")}</div>`);
+      tela.querySelector(".quiz-op").focus({ preventScroll: true });
       tela.querySelectorAll(".quiz-op").forEach((b) => b.addEventListener("click", () => {
         if (tela.dataset.feito) return; tela.dataset.feito = 1;
         b.classList.add("escolhida");
         const o = P.o[+b.dataset.k]; pontos += o[1]; respostas.push(`${P.q} ${o[0]}`);
-        setTimeout(() => { i++; i < perguntas.length ? mostrar() : resultado(); }, reduzir ? 0 : 420);
+        setTimeout(() => { i++; i < perguntas.length ? mostrar() : enviar(); }, reduzir ? 0 : 420);
       }));
     };
-    const resultado = () => {
-      progresso();
-      const r = pontos >= 4
-        ? { t: "You're a perfect fit!", p: "Your mindset lines up with our top performers. We encourage you to send your application right now.", d: "M5 12.5l4.2 4.2L19 7" }
-        : pontos < 0
-        ? { t: "This isn't a remote position", p: "This role requires in-person collaboration and office presence every day. If you're looking for a 100% remote job, it isn't the right fit.", d: "M12 8v5M12 16.5v.5M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" }
-        : { t: "Sales isn't for everyone", p: "Based on your answers, a commission-driven environment might be outside your comfort zone. If you're ready to grow and challenge yourself, we'd still love to talk.", d: "M4 19.5h16M6 16l4-4.5 3 3 5.5-6.5" };
-      trocar(`<div class="quiz-resultado">${icone(r.d)}<h3>${r.t}</h3><p>${r.p}</p><div class="quiz-acoes">${pontos >= 0 ? '<a class="botao botao--brilho" href="#application" data-seguir>Continue to apply</a>' : ""}<button class="link-seta" type="button" data-refazer>Retake the assessment</button></div></div>`)
-        .querySelector("[data-refazer]").addEventListener("click", () => { i = 0; pontos = 0; respostas = []; if (campo) campo.value = ""; if (anexo) anexo.hidden = true; mostrar(); });
-      if (campo) campo.value = `${r.t} (score ${pontos}) | ` + respostas.join(" | ");
-      if (anexo && pontos >= 0) { anexo.hidden = false; anexo.textContent = "✓ Your fit assessment will be attached to this application."; }
+
+    // Paso 3: se envía la solicitud y se muestra el resultado
+    const enviar = async () => {
+      passo(TOTAL, "Sending your application");
+      const apto = pontos >= 4, remoto = pontos < 0;
+      const resultado = apto ? "Perfect fit" : remoto ? "Not a fit: wants 100% remote" : "Possible fit";
+      trocar(`<div class="quiz-resultado"><span class="quiz-enviando" aria-hidden="true"></span><h3>Sending your application…</h3></div>`);
+      const nome = dados.name.split(/\s+/)[0];
+      try {
+        await enviarCorreo({ ...dados, fit_result: `${resultado} (score ${pontos})`, fit_answers: respostas.join(" | ") }, `${aplicar.dataset.assunto} · ${resultado}`);
+      } catch (e) {
+        console.warn("Application failed:", e);
+        passo(TOTAL - 1, "Something went wrong");
+        const t = trocar(`<div class="quiz-resultado">${icone("M12 8v5M12 16.5v.5M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z")}<h3>We couldn't send it</h3><p>Please check your connection and try again. If it keeps failing, write to <a href="mailto:${S.contato.email}">${S.contato.email}</a>.</p><div class="quiz-acoes"><button class="botao botao--brilho" type="button">Try again</button></div></div>`);
+        t.querySelector("button").addEventListener("click", enviar);
+        return;
+      }
+      // correo automático a quien salió "perfect fit"; la frase de confirmación solo aparece si de verdad salió
+      let confirmado = false;
+      if (apto) {
+        const tope = new AbortController(); setTimeout(() => tope.abort(), 8000);
+        confirmado = await fetch("api/confirmacion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: dados.name, email: dados.email, office: dados.office }), signal: tope.signal })
+          .then((x) => x.ok).catch(() => false);
+      }
+      passo(TOTAL, "Application sent");
+      const r = apto
+        ? { t: `Congratulations, ${esc(nome)}!`, p: `You're a great fit for our team. Someone from ABC Farigua Region will contact you very soon.${confirmado ? ` We've also sent a confirmation to <b>${esc(dados.email)}</b>.` : ""}`, d: "M5 12.5l4.2 4.2L19 7", c: "quiz-resultado--festa" }
+        : remoto
+        ? { t: "This isn't a remote position", p: "Thank you for applying. This role requires in-person collaboration and office presence every day, so a 100% remote job isn't something we can offer.", d: "M12 8v5M12 16.5v.5M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" }
+        : { t: `Thank you, ${esc(nome)}!`, p: "We received your application. Sales isn't for everyone, but if you're ready to grow and challenge yourself, our recruiting team will review your answers and reach out if it's a match.", d: "M4 19.5h16M6 16l4-4.5 3 3 5.5-6.5" };
+      const t = trocar(`<div class="quiz-resultado ${r.c || ""}">${icone(r.d)}<h3 tabindex="-1">${r.t}</h3><p>${r.p}</p><div class="quiz-acoes"><a class="link-seta" href="./">Back to home</a></div></div>`);
+      t.querySelector("h3").focus({ preventScroll: true });
     };
-    // Al terminar el test se abre el formulario, que está en la misma página
-    const solicitud = document.getElementById("application");
-    palco.addEventListener("click", (e) => {
-      if (!solicitud) return;
-      if (e.target.closest("[data-refazer]")) solicitud.hidden = true;
-      if (!e.target.closest("[data-seguir]")) return;
-      e.preventDefault(); solicitud.hidden = false;
-      solicitud.scrollIntoView({ behavior: reduzir ? "auto" : "smooth" });
-      setTimeout(() => document.getElementById("f-nome")?.focus({ preventScroll: true }), 900);
-    });
-    mostrar();
   }
 
   /*  ── Proof You Can: reproductor, capítulos y lista de episodios ─────────  */
@@ -1336,52 +1393,28 @@
     }
   }
 
-  /*  ── Formulario → correo electrónico ────────────────────────────────────────────────  */
-  const form = document.querySelector(".form");
+  /*  ── Formulario de Contact → correo electrónico ──────────────────────────  */
+  const form = document.querySelector(".form:not(.form--aplicar)");
   if (form && S.contato) {
     const status = form.querySelector(".form-status");
     const botao = form.querySelector("button[type=submit]");
     const avisar = (txt, tipo) => { status.textContent = txt; status.className = `form-status campo--inteiro ${tipo || ""}`; };
-
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       if (form.elements._honey.value) return; // robot
-      let valido = true;
-      form.querySelectorAll("[required]").forEach((c) => {
-        const ok = c.type === "email" ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.value) : c.value.trim().length > 1;
-        c.closest(".campo").classList.toggle("erro", !ok);
-        if (!ok) valido = false;
-      });
-      if (!valido) return avisar("Please check the highlighted fields.", "falha");
-
+      if (!validar(form)) return avisar("Please check the highlighted fields.", "falha");
       const dados = Object.fromEntries(new FormData(form));
       delete dados._honey;
       if (!dados.fit_assessment) delete dados.fit_assessment;
-      const assunto = form.dataset.assunto || S.contato.assunto || `New contact from the ${S.nome || ""} website`;
-      let url, corpo;
-      if (S.contato.web3formsChave) {
-        url = "https://api.web3forms.com/submit";
-        corpo = { access_key: S.contato.web3formsChave, subject: assunto, from_name: S.nome, ...dados };
-      } else {
-        url = `https://formsubmit.co/ajax/${encodeURIComponent(S.contato.email)}`;
-        corpo = { _subject: assunto, _template: "table", _captcha: "false", ...dados };
-      }
-
       botao.disabled = true;
       avisar("Sending…");
       try {
-        const r = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify(corpo),
-        });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || j.success === false || j.success === "false") throw new Error(j.message || r.status);
+        await enviarCorreo(dados, form.dataset.assunto || S.contato.assunto || `New contact from the ${S.nome || ""} website`);
         form.reset();
         avisar("Thank you! We received your message and will be in touch soon.", "ok");
       } catch (e) {
         console.warn("Form submission failed:", e);
-        avisar("We couldn't send it right now. Please write to booking@hcmproductions.com.", "falha");
+        avisar(`We couldn't send it right now. Please write to ${S.contato.email}.`, "falha");
       } finally {
         botao.disabled = false;
       }

@@ -4,9 +4,9 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1" name="viewport"/>
 <title>Apply Now | ABC Farigua Region</title>
-<meta content="Take a 60-second test and apply to join ABC Farigua Region. No sales experience needed." name="description"/>
+<meta content="Apply to join ABC Farigua Region in about two minutes. No sales experience needed." name="description"/>
 <meta content="Apply Now | ABC Farigua Region" property="og:title"/>
-<meta content="Take a 60-second test and apply to join ABC Farigua Region. No sales experience needed." property="og:description"/>
+<meta content="Apply to join ABC Farigua Region in about two minutes. No sales experience needed." property="og:description"/>
 <meta content="https://santiagoherediasc-sites.github.io/abc-farigua-region/assets/frames/desktop/f_0001.webp" property="og:image"/>
 <meta content="https://santiagoherediasc-sites.github.io/abc-farigua-region/apply.html" property="og:url"/>
 <meta content="#030408" name="theme-color"/>
@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Montserrat:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
-<link href="estilo.css?v=20261222c" rel="stylesheet"/>
+<link href="estilo.css?v=20261222e" rel="stylesheet"/>
 </head>
 <body class="pagina">
 <header class="topo">
@@ -34,57 +34,41 @@
 </header>
 <main>
 
-<!-- PASO 1: TEST -->
+<!-- SOLICITUD en un solo recuadro: 1) datos de la persona  2) cuatro preguntas  3) resultado. Se envía al correo de config.js al terminar las preguntas. -->
 <section class="bloco bloco--topo bloco--teste" id="fit">
 <div class="conteudo grade-quiz">
 <div class="coluna">
-<span class="etiqueta"><b>1</b><i></i>60-second test</span>
+<span class="etiqueta"><b>ABC</b><i></i>Application</span>
 <h1 class="titulo" data-split>Are you a <b>good fit?</b></h1>
-<p class="lead surgir">Start with four quick questions. Then leave your details, and our team will already know you when we call.</p>
-</div>
-<div class="caixa quiz surgir" id="quiz" aria-live="polite">
-<div class="quiz-progresso"><span id="quiz-passo">Question 1 of 4</span><span id="quiz-pct">0% completed</span></div>
-<div class="quiz-barra"><i id="quiz-barra"></i></div>
-<div class="quiz-palco" id="quiz-palco"></div>
-</div>
-</div>
-</section>
-
-<!-- PASO 2: SOLICITUD. Aparece al terminar el test. Se envía al correo de config.js -->
-<section class="bloco bloco--faixa bloco--contato" id="application" hidden>
-<img alt="" class="arte arte--fundo arte--suave" src="assets/img/contact.webp?v=n2"/>
-<div class="conteudo grade-contato">
-<div class="coluna">
-<span class="etiqueta"><b>2</b><i></i>Your details</span>
-<h2 class="titulo" data-split>Last step: <b>tell us who you are.</b></h2>
-<p class="lead surgir">It takes one minute. No pressure, and every question answered.</p>
+<p class="lead surgir">Tell us who you are, then answer four quick questions. It takes about two minutes.</p>
 <ol class="etapas" data-stagger>
 <li class="surgir"><span>1</span><div><strong>Quick review</strong>Our recruiting team reviews applications within 24 to 48 hours.</div></li>
 <li class="surgir"><span>2</span><div><strong>Discovery call</strong>A 15-minute intro call to see if we're a mutual fit.</div></li>
 <li class="surgir"><span>3</span><div><strong>Final interview</strong>Meet with leadership and get your offer to join the team.</div></li>
 </ol>
 </div>
-<div class="caixa painel--form surgir">
-<span aria-hidden="true" class="anel"></span>
-<h3 class="form-titulo">Your application</h3>
-<p class="quiz-anexo" id="quiz-anexo" hidden></p>
-<form class="form" novalidate="">
-<div class="campo">
-<label for="f-nome">Full name</label>
-<input autocomplete="name" id="f-nome" name="name" required=""/>
+<div class="caixa quiz surgir" id="quiz" aria-live="polite">
+<div class="quiz-progresso"><span id="quiz-passo">Step 1 of 5</span><span id="quiz-pct">0% completed</span></div>
+<div class="quiz-barra"><i id="quiz-barra"></i></div>
+<div class="quiz-palco" id="quiz-palco">
+<form class="form form--aplicar quiz-tela" id="aplicar" novalidate="" data-assunto="New application from the ABC Farigua Region website">
+<h3 class="campo--inteiro">Personal details</h3>
+<div class="campo campo--inteiro">
+<label for="f-nome">Full name <i aria-hidden="true">*</i></label>
+<input autocomplete="name" id="f-nome" name="name" placeholder="Enter your full name" required=""/>
 </div>
-<div class="campo">
-<label for="f-email">Email</label>
-<input autocomplete="email" id="f-email" name="email" required="" type="email"/>
+<div class="campo campo--inteiro">
+<label for="f-email">Email <i aria-hidden="true">*</i></label>
+<input autocomplete="email" id="f-email" name="email" placeholder="you@example.com" required="" type="email"/>
 </div>
-<div class="campo">
-<label for="f-tel">Phone</label>
-<input autocomplete="tel" id="f-tel" inputmode="tel" name="phone" required="" type="tel"/>
+<div class="campo campo--inteiro">
+<label for="f-tel">Phone <i aria-hidden="true">*</i></label>
+<input autocomplete="tel" id="f-tel" inputmode="tel" name="phone" placeholder="(555) 555-5555" required="" type="tel"/>
 </div>
-<div class="campo">
-<label for="f-local">Nearest office</label>
+<div class="campo campo--inteiro">
+<label for="f-local">Location <i aria-hidden="true">*</i></label>
 <select id="f-local" name="office" required="">
-<option value="">Choose an office</option>
+<option value="">Select a location</option>
 <option>Dallas, TX</option>
 <option>Fort Worth, TX</option>
 <option>Frisco, TX</option>
@@ -94,15 +78,12 @@
 <option>Oklahoma City, OK</option>
 </select>
 </div>
-<div class="campo campo--inteiro">
-<label for="f-msg">Tell us about yourself (optional)</label>
-<textarea id="f-msg" name="message" rows="3"></textarea>
-</div>
-<input name="fit_assessment" type="hidden" value=""/>
 <input aria-hidden="true" autocomplete="off" class="pote" name="_honey" tabindex="-1" type="text"/>
-<button class="botao botao--brilho campo--inteiro" type="submit">Send application</button>
+<p class="form-nota campo--inteiro">All fields are required.</p>
+<button class="botao botao--brilho campo--inteiro" type="submit">Next step<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
 <p aria-live="polite" class="form-status campo--inteiro" role="status"></p>
 </form>
+</div>
 </div>
 </div>
 </section>
@@ -128,7 +109,7 @@
 <div class="rodape-base conteudo"><span>© <span data-ano=""></span> ABC Farigua Region. All rights reserved.</span><a href="#">Back to top ↑</a></div>
 </footer>
 
-<script src="config.js?v=20261222c"></script>
-<script src="app.js?v=20261222c"></script>
+<script src="config.js?v=20261222e"></script>
+<script src="app.js?v=20261222e"></script>
 </body>
 </html>
