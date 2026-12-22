@@ -1,27 +1,32 @@
 /*  Seven divisions: la sección de la home (ciudades) y la de Locations (Meet your office) salen de esta lista.
-    nome - ciudad, oficina (igual que en el formulario de Apply), texto y mentor (opcional).
+    nome - ciudad, oficina (igual que en el formulario de Apply), texto, mentor (líder de la división) y su cargo.
+    Foto del líder: assets/img/mentores/nombre-apellido.webp; si el nombre no está en FOTOS salen sus iniciales.
     foto: assets/img/ciudades/<foto>.webp (+ -1100.webp). pos: encuadre. credito: solo si la licencia lo exige. */
 (() => {
   "use strict";
   const DIVISIONES = [
-    { nome: "DTX", cidade: "Dallas", oficina: "Dallas, TX", estado: "Texas", foto: "dallas", pos: "66% 60%",
+    { nome: "DTX", cidade: "Dallas", oficina: "Dallas, TX", estado: "Texas", foto: "dallas", pos: "66% 60%", mentor: "Dixie Layton", cargo: "Satellite Sales Leader",
       texto: "Dallas-based. Hands-on training for experienced agents and newcomers alike." },
-    { nome: "Lions", cidade: "Fort Worth", oficina: "Fort Worth, TX", estado: "Texas", foto: "fort-worth", pos: "62% 50%", mentor: "Tony Habashi",
+    { nome: "Lions", cidade: "Fort Worth", oficina: "Fort Worth, TX", estado: "Texas", foto: "fort-worth", pos: "62% 50%", mentor: "Derrick Berry", cargo: "Division Sales Leader",
       texto: "Side-by-side training and daily support for agents across the Fort Worth area." },
-    { nome: "NTO", cidade: "Frisco", oficina: "Frisco, TX", estado: "Texas", foto: "frisco", pos: "76% 20%", mentor: "Davison Abrantes",
+    { nome: "NTO", cidade: "Frisco", oficina: "Frisco, TX", estado: "Texas", foto: "frisco", pos: "76% 20%", mentor: "Michael Gibson", cargo: "Division Sales Leader",
       texto: "Lively, self-driven people with a culture built on genuine connection." },
-    { nome: "ETX", cidade: "Tyler", oficina: "Tyler, TX", estado: "Texas", foto: "tyler", pos: "55% 60%", mentor: "Justin Hollis",
+    { nome: "ETX", cidade: "Tyler", oficina: "Tyler, TX", estado: "Texas", foto: "tyler", pos: "55% 60%", mentor: "Steven Empier", cargo: "Division Sales Leader",
       credito: ["Photo: Michael Barera, CC BY-SA 4.0 (color edited)", "https://commons.wikimedia.org/wiki/File:Tyler_May_2016_42_(People%27s_Petroleum_Building_and_Plaza_Tower).jpg"],
       texto: "Benefits and business services for the self-employed, small businesses and families." },
-    { nome: "SLC Beehive", cidade: "Sandy", oficina: "Sandy, UT", estado: "Utah", foto: "sandy", pos: "68% 60%", mentor: "Rachel Bradley",
+    { nome: "SLC Beehive", cidade: "Sandy", oficina: "Sandy, UT", estado: "Utah", foto: "sandy", pos: "68% 60%", mentor: "Brandon Dente", cargo: "Satellite Sales Leader",
       texto: "Eighteen years of helping agents and clients get started in health insurance." },
-    { nome: "The Summit", cidade: "Orem", oficina: "Orem, UT", estado: "Utah", foto: "orem", pos: "50% 0%",
+    { nome: "The Summit", cidade: "Orem", oficina: "Orem, UT", estado: "Utah", foto: "orem", pos: "50% 0%", mentor: "Andrew Jones", cargo: "Division Sales Leader",
       texto: "Utah, under Mount Timpanogos: hands-on tools, mentorship and a decade of experience." },
-    { nome: "Wolfpack", cidade: "Oklahoma City", oficina: "Oklahoma City, OK", estado: "Oklahoma", foto: "oklahoma-city", pos: "46% 0%", mentor: "Sydney Cutliff",
+    { nome: "Wolfpack", cidade: "Oklahoma City", oficina: "Oklahoma City, OK", estado: "Oklahoma", foto: "oklahoma-city", pos: "46% 0%", mentor: "Christopher Downham", cargo: "Division Sales Leader",
       texto: "A nationwide agency serving individuals, families and self-employed professionals." },
   ];
   const V = "?v=1", N = DIVISIONES.length, DUR = 6500;
+  const FOTOS = ["Brandon Dente"];   // líderes con foto (y ficha en About)
   const retrato = (m) => `assets/img/mentores/${m.toLowerCase().replace(/\s+/g, "-")}.webp?v=5`;
+  const avatar = (m, t) => FOTOS.includes(m) ? `<img alt="" src="${retrato(m)}" width="${t}" height="${t}" loading="lazy"/>` : `<span class="lider-ini" aria-hidden="true">${m.split(/\s+/).map((w) => w[0]).join("")}</span>`;
+  const lider = (d, cls, t) => { const tag = FOTOS.includes(d.mentor) ? `a href="about.html#mentors"` : "span", fim = tag === "span" ? "span" : "a";
+    return `<${tag} class="${cls}">${avatar(d.mentor, t)}<span><strong>${d.mentor}</strong><small>${d.cargo}</small></span></${fim}>`; };
   const reduzir = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   document.querySelectorAll("[data-divisiones]").forEach((raiz) => {
@@ -32,7 +37,7 @@
 <div class="ciu-lista" role="tablist" aria-label="Divisions">${DIVISIONES.map((d, i) => `<button class="ciu-nome" type="button" role="tab" id="ciu-${i}" aria-controls="ciu-info-${i}"><span><b>${d.nome}</b> - ${d.cidade}</span></button>`).join("")}</div>
 <div class="ciu-infos">${DIVISIONES.map((d, i) => `<div class="ciu-info" role="tabpanel" id="ciu-info-${i}" aria-labelledby="ciu-${i}">
 <span class="ciu-estado">${d.estado}</span><h3>${d.nome} - ${d.cidade}</h3><p>${d.texto}</p>
-<div class="ciu-pie"><a class="botao botao--menor" href="apply.html?office=${encodeURIComponent(d.oficina)}">Apply in ${d.cidade}</a>${d.mentor ? `<a class="ciu-mentor" href="about.html#mentors"><img alt="" src="${retrato(d.mentor)}" width="48" height="48" loading="lazy"/><span><small>Your mentor here</small>${d.mentor}</span></a>` : ""}</div>
+<div class="ciu-pie"><a class="botao botao--menor" href="apply.html?office=${encodeURIComponent(d.oficina)}">Apply in ${d.cidade}</a>${d.mentor ? lider(d, "ciu-mentor", 48) : ""}</div>
 ${d.credito ? `<a class="ciu-credito" href="${d.credito[1]}" target="_blank" rel="noopener">${d.credito[0]}</a>` : ""}</div>`).join("")}</div>`;
 
     const nomes = [...raiz.querySelectorAll(".ciu-nome")], infos = [...raiz.querySelectorAll(".ciu-info")], fotos = [...raiz.querySelectorAll(".ciu-foto")];
@@ -98,7 +103,7 @@ ${d.credito ? `<a class="ciu-credito" href="${d.credito[1]}" target="_blank" rel
 <div class="meet-lado">
 <div class="meet-infos">${DIVISIONES.map((d, i) => { const f = ficha(d), dir = f && f.querySelector(".escritorio-mais p"), mapa = f && f.querySelector('a[href*="google.com/maps"]'); return `<div class="meet-info" role="tabpanel" id="meet-info-${i}" aria-labelledby="meet-${i}">
 <span class="ciu-estado">${d.estado}</span><h3>${d.nome} - ${d.cidade}</h3><p class="meet-texto">${d.texto}</p>
-<dl>${d.mentor ? `<div><dt>Your mentor</dt><dd><a class="meet-mentor" href="about.html#mentors"><img alt="" src="${retrato(d.mentor)}" width="56" height="56" loading="lazy"/>${d.mentor}</a></dd></div>` : ""}${dir ? `<div><dt>Address</dt><dd>${dir.textContent.trim().replace(/, ([^,]+, [A-Z]{2} \d{5})$/, ",<br>$1")}</dd></div>` : ""}</dl>
+<dl>${d.mentor ? `<div><dt>Your leader</dt><dd>${lider(d, "meet-mentor", 56)}</dd></div>` : ""}${dir ? `<div><dt>Address</dt><dd>${dir.textContent.trim().replace(/, ([^,]+, [A-Z]{2} \d{5})$/, ",<br>$1")}</dd></div>` : ""}</dl>
 <div class="meet-acoes"><a class="botao" href="apply.html?office=${encodeURIComponent(d.oficina)}">Apply in ${d.cidade}</a>${mapa ? `<a class="link-seta" href="${mapa.href}" target="_blank" rel="noopener">Get directions ${seta}</a>` : ""}</div></div>`; }).join("")}</div>
 <div class="meet-tira" role="tablist" aria-label="Offices">${DIVISIONES.map((d, i) => `<button class="meet-mini" type="button" role="tab" id="meet-${i}" aria-controls="meet-info-${i}"><img alt="" src="assets/video/poster-sede-${d.foto}.webp" loading="lazy" width="720" height="1280"/><span><b>${d.nome}</b> - ${d.cidade}</span></button>`).join("")}</div>
 </div>

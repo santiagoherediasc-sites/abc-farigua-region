@@ -1183,6 +1183,12 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
 .meet-info dt { margin-bottom: 8px; font-size: 14px; color: var(--texto-suave); } .meet-info dd { display: flex; align-items: center; min-height: 56px; max-width: 270px; margin: 0; font-size: 16px; line-height: 1.5; color: #fff; text-wrap: balance; }
 .meet-mentor { display: flex; align-items: center; gap: 14px; color: #fff; font-weight: 600; text-decoration: none; } .meet-mentor:hover { text-decoration: underline; text-underline-offset: 4px; }
 .meet-mentor img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; border: 1px solid var(--borda); background: #0a1226; }
+.meet-mentor small { display: block; font-size: 14px; font-weight: 400; color: var(--texto-suave); } span.meet-mentor:hover { text-decoration: none; }
+.ciu-mentor strong, .meet-mentor strong { display: block; font-weight: 600; }
+.ciu-mentor small { margin-top: 2px; }
+/* líder sin foto todavía: sus iniciales en un círculo de la marca */
+.lider-ini { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgb(32 197 232 / .45); background: radial-gradient(circle at 30% 25%, #1d3f86, #0a1226 75%); color: #fff; font: 600 15px/1 "Montserrat", sans-serif; letter-spacing: .06em; text-shadow: none; }
+.meet-mentor .lider-ini { width: 56px; height: 56px; font-size: 17px; }
 .meet-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: 28px; } .meet-acoes .link-seta { margin: 0; text-decoration: none; }
 .meet-tira { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
 .meet-mini { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; padding: 0; border: 0; background: none; color: #A9B4CC; font: 400 13px/1.35 var(--fonte-texto); text-align: left; cursor: pointer; transition: color .3s; -webkit-tap-highlight-color: transparent; }
