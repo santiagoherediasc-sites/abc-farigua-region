@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Montserrat:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
 <link as="image" href="assets/pelicula/poster-desktop.webp" media="(min-width: 761px)" rel="preload"/>
 <link as="image" href="assets/pelicula/poster-mobile.webp" media="(max-width: 760px)" rel="preload"/>
-<link href="estilo.css?v=20261222a" rel="stylesheet"/>
+<link href="estilo.css?v=20261222b" rel="stylesheet"/>
 <script>
   /* Al recargar, abrir siempre en el inicio (sin restaurar la posición anterior ni saltar a un #ancla) */
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -382,7 +382,7 @@ Watch the video
 <div class="cabeca cabeca--direita">
 <span class="etiqueta"><b>07</b><i></i>Locations</span>
 <h2 class="titulo" data-split>Seven offices, <b>three states.</b></h2>
-<p class="lead surgir">Every office is hiring. Enter your ZIP code and we'll find the one closest to you.</p>
+<p class="lead surgir">Every office is hiring. Enter your ZIP code or share your location and we'll find the one closest to you.</p>
 </div>
 <div class="globo-trilho">
 <div class="oficinas">
@@ -399,7 +399,8 @@ Watch the video
 <input id="cep" inputmode="numeric" autocomplete="postal-code" maxlength="5" placeholder="ZIP code" aria-describedby="cep-msg" type="text"/>
 <button class="botao" type="submit">Find</button>
 </div>
-<button class="cep-gps" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Use my location</button>
+<p class="cep-ou" aria-hidden="true">or</p>
+<button class="cep-gps" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Use my current location</span></button>
 <p class="cep-msg" id="cep-msg" role="status"></p>
 </form>
 <div class="abas abas--mapa" role="tablist" aria-label="Filter offices by state">
@@ -537,8 +538,8 @@ Watch the video
 <div class="rodape-base conteudo"><span>© <span data-ano=""></span> ABC Farigua Region. All rights reserved.</span><a href="#inicio">Back to top ↑</a></div>
 </footer>
 
-<script src="config.js?v=20261222a"></script>
-<script src="divisiones.js?v=20261222a"></script>
-<script src="app.js?v=20261222a"></script>
+<script src="config.js?v=20261222b"></script>
+<script src="divisiones.js?v=20261222b"></script>
+<script src="app.js?v=20261222b"></script>
 </body>
 </html>

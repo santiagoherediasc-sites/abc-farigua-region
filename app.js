@@ -943,12 +943,13 @@
     });
     form.addEventListener("submit", (e) => { e.preventDefault(); buscar(); });
     if (!("geolocation" in navigator)) gps.hidden = true;
+    const gpsTexto = gps.querySelector("span"), gpsFim = () => { gps.disabled = false; gps.classList.remove("buscando"); gpsTexto.textContent = "Use my current location"; };
     gps.addEventListener("click", () => {
-      avisar("Finding your location…");
+      gps.disabled = true; gps.classList.add("buscando"); gpsTexto.textContent = "Finding your location…"; avisar("");
       navigator.geolocation.getCurrentPosition(
-        (r) => { campo.value = ultimaBusca = ""; localizar({ lat: r.coords.latitude, lng: r.coords.longitude }); },
-        () => avisar("We couldn't get your location. Enter your ZIP code instead.", true),
-        { timeout: 10000, maximumAge: 600000 });
+        (r) => { gpsFim(); campo.value = ultimaBusca = ""; localizar({ lat: r.coords.latitude, lng: r.coords.longitude }); },
+        (e) => { gpsFim(); avisar(e.code === 1 ? "Location access is turned off for this site. Allow it in your browser settings, or enter your ZIP code." : "We couldn't get your location. Enter your ZIP code instead.", true); },
+        { timeout: 12000, maximumAge: 600000 });
     });
 
     /*  Globo terráqueo: con el scroll gira hasta Estados Unidos, se acerca y deja el mapa plano.
