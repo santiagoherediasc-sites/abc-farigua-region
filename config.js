@@ -2,7 +2,7 @@ window.SITE = {
   nome: "ABC Farigua Region",
 
   contato: {
-    email: "johan@abcfariguadivision.com",
+    email: "booking@hcmproductions.com",
     // Optional: Web3Forms access key (https://web3forms.com). If empty, FormSubmit is used.
     web3formsChave: "",
     assunto: "New application from the ABC Farigua Region website",

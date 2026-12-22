@@ -1228,3 +1228,13 @@ p a { color: var(--texto); text-decoration-color: var(--destaque); text-underlin
   .topo.rolou { background: rgb(5 6 10 / .95); }
   .video-play { background: rgb(18 34 82 / .72); }
 }
+
+
+/*  ── Apertura: botón "Skip intro" (va directo al video) y fundido a negro del salto ── */
+.cine-pular { position: absolute; z-index: 7; right: var(--gutter); bottom: max(26px, env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 10px; padding: 12px 18px 12px 20px; border: 1px solid rgb(255 255 255 / .28); border-radius: 999px; background: rgb(5 6 10 / .5); color: #fff; font: 600 14px/1 var(--fonte-texto); letter-spacing: .04em; cursor: pointer; transition: opacity .4s, visibility 0s, background .3s, border-color .3s; }
+.cine-pular svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s var(--ease); }
+.cine-pular:hover { background: rgb(5 6 10 / .78); border-color: #20C5E8; } .cine-pular:hover svg { transform: translateY(2px); }
+.cine-pular:focus-visible { outline: 2px solid var(--destaque); outline-offset: 3px; }
+.cine.revelando .cine-pular { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .4s, visibility 0s .4s; }
+.cine-negro { position: absolute; inset: 0; z-index: 8; background: #05060a; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .cine-pular { display: none; } }

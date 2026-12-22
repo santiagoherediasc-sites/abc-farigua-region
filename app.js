@@ -396,6 +396,32 @@
     }, { passive: true });
 
     let antes = 0, rodando = false, yMeio = 0, ySuave = 0; // posición del scroll ya suavizada; de ella salen la película y el tramo final
+
+    /*  Con rueda de mouse clásica (Windows sobre todo) la apertura pedía unos 50 golpes de rueda hasta el video.
+        Dentro de la apertura cada golpe avanza RUEDA_X veces más; trackpad, celular y teclado no cambian.
+        El escuchador que frena el scroll nativo solo existe mientras la apertura está en pantalla (fuera de ella
+        haría más lento el scroll de todo el sitio). */
+    const RUEDA_X = 2.4, fimCine = () => topoCine + curso + extra;
+    const acelerar = (e) => {
+      if (!rueda || e.ctrlKey || e.deltaMode === 2 || !e.deltaY) return;
+      const y = scrollY, fim = fimCine(), d = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+      if (y < topoCine - 2 || y >= fim - 1) return; // ya fuera de la apertura: scroll normal
+      e.preventDefault();
+      scrollTo({ top: Math.max(0, Math.min(fim, y + d * RUEDA_X)), behavior: "instant" });
+    };
+
+    /*  "Skip intro": durante toda la apertura lleva de un salto al video (final de la apertura), con un fundido a negro. */
+    const pular = cine.querySelector(".cine-pular"), negro = cine.querySelector(".cine-negro");
+    if (pular) pular.addEventListener("click", () => {
+      const ir = () => {
+        const fim = fimCine(); scrollTo({ top: fim, behavior: "instant" }); yMeio = ySuave = fim;
+        const play = cine.querySelector(".revela-play"); if (play) play.focus({ preventScroll: true });
+      };
+      if (reduzir || !negro) return ir();
+      negro.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-in", fill: "forwards" }).finished.then(() => {
+        ir(); setTimeout(() => negro.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: "ease-out", fill: "forwards" }), 120);
+      });
+    });
     const quadro = (t) => {
       if (!rodando) return;
       // Suavizado según el tiempo real: se siente igual a 60, 120 o 30 imágenes por segundo
@@ -435,6 +461,7 @@
         document.documentElement.classList.toggle("en-apertura", e.isIntersecting);
         if (e.isIntersecting && !rodando) { rodando = true; antes = 0; requestAnimationFrame(quadro); }
         else if (!e.isIntersecting) rodando = false;
+        if (e.isIntersecting) addEventListener("wheel", acelerar, { passive: false }); else removeEventListener("wheel", acelerar);
       }).observe(cine);
     }
   }
@@ -1354,7 +1381,7 @@
         avisar("Thank you! We received your message and will be in touch soon.", "ok");
       } catch (e) {
         console.warn("Form submission failed:", e);
-        avisar("We couldn't send it right now. Please write to johan@abcfariguadivision.com or call 000-000-0000.", "falha");
+        avisar("We couldn't send it right now. Please write to booking@hcmproductions.com.", "falha");
       } finally {
         botao.disabled = false;
       }
