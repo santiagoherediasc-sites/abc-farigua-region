@@ -1215,18 +1215,27 @@
     if (primeiro) primeiro.focus();
     return !primeiro;
   };
-  const enviarCorreo = async (dados, assunto) => {
-    let url, corpo;
+  /*  FormSubmit a veces tarda 20-30 s en contestar (medido el 2026-12-22, sobre todo en el permiso previo que pide el
+      navegador para un envío en JSON). Por eso: 1) se manda como formulario simple, sin ese permiso previo; 2) con
+      keepalive, así el envío termina aunque la persona cierre la página; 3) si a los ESPERA ms no hay respuesta, se da
+      por enviado ("pendiente") y la pantalla sigue; el envío continúa por detrás. */
+  const ESPERA = 8000;
+  const enviarCorreo = (dados, assunto) => {
+    let envio;
     if (S.contato.web3formsChave) {
-      url = "https://api.web3forms.com/submit";
-      corpo = { access_key: S.contato.web3formsChave, subject: assunto, from_name: S.nome, ...dados };
+      envio = fetch("https://api.web3forms.com/submit", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ access_key: S.contato.web3formsChave, subject: assunto, from_name: S.nome, ...dados }) });
     } else {
-      url = `https://formsubmit.co/ajax/${encodeURIComponent(S.contato.email)}`;
-      corpo = { _subject: assunto, _template: "table", _captcha: "false", ...dados };
+      envio = fetch(`https://formsubmit.co/ajax/${encodeURIComponent(S.contato.email)}`, { method: "POST", keepalive: true, headers: { Accept: "application/json" },
+        body: new URLSearchParams({ _subject: assunto, _template: "table", _captcha: "false", ...dados }) });
     }
-    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(corpo) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.success === false || j.success === "false") throw new Error(j.message || r.status);
+    const resposta = envio.then(async (r) => {
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.success === false || j.success === "false") throw new Error(j.message || r.status);
+      return "ok";
+    });
+    resposta.catch((e) => console.warn("Form submission failed:", e));
+    return Promise.race([resposta, new Promise((ok) => setTimeout(() => ok("pendiente"), ESPERA))]);
   };
 
   /*  ── Apply: 1) datos de la persona  2) cuatro preguntas  3) resultado. Todo en el mismo recuadro.
