@@ -105,7 +105,7 @@ ${d.credito ? `<a class="ciu-credito" href="${d.credito[1]}" target="_blank" rel
 <span class="ciu-estado">${d.estado}</span><h3>${d.nome} - ${d.cidade}</h3><p class="meet-texto">${d.texto}</p>
 <dl>${d.mentor ? `<div><dt>Your leader</dt><dd>${lider(d, "meet-mentor", 56)}</dd></div>` : ""}${dir ? `<div><dt>Address</dt><dd>${dir.textContent.trim().replace(/, ([^,]+, [A-Z]{2} \d{5})$/, ",<br>$1")}</dd></div>` : ""}</dl>
 <div class="meet-acoes"><a class="botao" href="apply.html?office=${encodeURIComponent(d.oficina)}">Apply in ${d.cidade}</a>${mapa ? `<a class="link-seta" href="${mapa.href}" target="_blank" rel="noopener">Get directions ${seta}</a>` : ""}</div></div>`; }).join("")}</div>
-<div class="meet-tira" role="tablist" aria-label="Offices">${DIVISIONES.map((d, i) => `<button class="meet-mini" type="button" role="tab" id="meet-${i}" aria-controls="meet-info-${i}"><img alt="" src="assets/video/poster-sede-${d.foto}.webp" loading="lazy" width="720" height="1280"/><span><b>${d.nome}</b> - ${d.cidade}</span></button>`).join("")}</div>
+<div class="meet-tira" role="tablist" aria-label="Offices">${DIVISIONES.map((d, i) => `<button class="meet-mini" type="button" role="tab" id="meet-${i}" aria-controls="meet-info-${i}"><img alt="" src="assets/video/poster-sede-${d.foto}.webp?v=2" loading="lazy" width="720" height="1280"/><span><b>${d.nome}</b> - ${d.cidade}</span></button>`).join("")}</div>
 </div>
 </div>`;
     const $ = (q) => raiz.querySelector(q), secao = raiz.closest("section");
@@ -121,13 +121,13 @@ ${d.credito ? `<a class="ciu-credito" href="${d.credito[1]}" target="_blank" rel
     };
     // vista previa: un clip corto y mudo del agente (previa-*.mp4); el video completo solo se carga al pedirlo con sonido
     const muestra = () => { if (!visivel || sonido || ahorro) return; video.muted = true; video.play().catch(() => {}); };
-    const cargar = (completo) => { sonido = completo; video.loop = !completo; video.muted = !completo; video.src = `assets/video/${completo ? "sede" : "previa"}-${DIVISIONES[atual].foto}.mp4?v=1`; caja.classList.toggle("completo", completo); };
+    const cargar = (completo) => { sonido = completo; video.loop = !completo; video.muted = !completo; video.src = `assets/video/${completo ? "sede" : "previa"}-${DIVISIONES[atual].foto}.mp4?v=2`; caja.classList.toggle("completo", completo); };
     const abrir = (k, foco) => {
       const i = (k % N + N) % N; if (i === atual) return; const primera = atual < 0; atual = i; const d = DIVISIONES[i];
       minis.forEach((b, j) => { const on = j === i; b.classList.toggle("ativo", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
       infos.forEach((p, j) => { p.classList.toggle("ativo", j === i); p.inert = j !== i; });
-      const p = `assets/video/poster-sede-${d.foto}.webp`;
-      aura ^= 1; auras[aura].src = `assets/video/aura-${d.foto}.webp`; auras.forEach((a, j) => a.classList.toggle("ativo", j === aura));
+      const p = `assets/video/poster-sede-${d.foto}.webp?v=2`;
+      aura ^= 1; auras[aura].src = `assets/video/aura-${d.foto}.webp?v=2`; auras.forEach((a, j) => a.classList.toggle("ativo", j === aura));
       video.poster = p; cargar(false); barra.style.width = 0; pintar(); muestra();
       if (!primera && !reduzir) caja.animate([{ clipPath: "inset(0 0 100% 0 round 18px)", transform: "scale(1.03)" }, { clipPath: "inset(0 0 0 0 round 18px)", transform: "none" }], { duration: 850, easing: "cubic-bezier(.7, 0, .15, 1)" });
       const b = minis[i]; tira.scrollTo({ left: b.offsetLeft - (tira.clientWidth - b.offsetWidth) / 2, behavior: primera || reduzir ? "auto" : "smooth" });
